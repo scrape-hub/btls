@@ -37,7 +37,6 @@ lru = "0.16"
 # just a stale build.
 quinn = { version = "0.11.9", default-features = false }
 quinn-proto = { version = "0.11.13", default-features = false }
-rand = "0.10.0"
 tracing = "0.1"
 
 [dev-dependencies]

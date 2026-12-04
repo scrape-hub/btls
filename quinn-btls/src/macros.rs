@@ -42,10 +42,8 @@ macro_rules! bounded_array {
             /// Creates a new instance with random contents.
             #[inline]
             $vis fn random() -> Self {
-                use rand::Rng;
-
                 let mut buf = [0u8; Self::MAX_LEN];
-                rand::rng().fill_bytes(&mut buf);
+                btls::rand::rand_bytes(&mut buf).expect("BoringSSL's RAND_bytes aborts rather than fail");
                 Self::new(buf, Self::MAX_LEN)
             }
 

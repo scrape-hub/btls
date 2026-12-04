@@ -3,7 +3,6 @@ use crate::hkdf::DIGEST_BLOCK_LEN;
 use btls::hash::MessageDigest;
 use btls_sys as bffi;
 use quinn_proto::crypto;
-use rand::Rng;
 use std::ffi::{c_uint, c_void};
 use std::result::Result as StdResult;
 
@@ -20,7 +19,7 @@ impl HmacKey {
     pub fn sha256() -> Self {
         // Create a random key.
         let mut key = [0u8; DIGEST_BLOCK_LEN];
-        rand::rng().fill_bytes(&mut key);
+        btls::rand::rand_bytes(&mut key).expect("BoringSSL's RAND_bytes aborts rather than fail");
 
         Self {
             alg: MessageDigest::sha256(),
