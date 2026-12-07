@@ -532,6 +532,24 @@ impl X509Ref {
     /// Returns this certificate's subject alternative name entries, if they exist.
     #[corresponds(X509_get_ext_d2i)]
     #[must_use]
+    /// Returns this certificate's Authority Information Access entries, if it has the extension.
+    #[corresponds(X509_get_ext_d2i)]
+    pub fn authority_info(&self) -> Option<Stack<AccessDescription>> {
+        unsafe {
+            let stack = ffi::X509_get_ext_d2i(
+                self.as_ptr(),
+                ffi::NID_info_access,
+                ptr::null_mut(),
+                ptr::null_mut(),
+            );
+            if stack.is_null() {
+                None
+            } else {
+                Some(Stack::from_ptr(stack.cast()))
+            }
+        }
+    }
+
     pub fn subject_alt_names(&self) -> Option<Stack<GeneralName>> {
         unsafe {
             let stack = ffi::X509_get_ext_d2i(
@@ -789,6 +807,23 @@ impl X509 {
         X509,
         ffi::d2i_X509,
         ::libc::c_long
+    }
+
+    /// Reads the certificates of a DER-encoded PKCS#7 (CMS) `SignedData`, such as the certs-only
+    /// message RFC 5280 names for `caIssuers` responses. Its content, signatures and CRLs are
+    /// ignored.
+    #[corresponds(PKCS7_get_certificates)]
+    pub fn stack_from_pkcs7(der: &[u8]) -> Result<Vec<X509>, ErrorStack> {
+        unsafe {
+            ffi::init();
+            let certs = Stack::<X509>::new()?;
+            let mut cbs = ffi::CBS {
+                data: der.as_ptr(),
+                len: der.len(),
+            };
+            cvt(ffi::PKCS7_get_certificates(certs.as_ptr(), &mut cbs))?;
+            Ok(certs.into_iter().collect())
+        }
     }
 
     /// Deserializes a list of PEM-formatted certificates.
@@ -1730,6 +1765,34 @@ impl fmt::Debug for GeneralNameRef {
 
 impl Stackable for GeneralName {
     type StackType = ffi::stack_st_GENERAL_NAME;
+}
+
+foreign_type_and_impl_send_sync! {
+    type CType = ffi::ACCESS_DESCRIPTION;
+    fn drop = ffi::ACCESS_DESCRIPTION_free;
+
+    /// An entry of a certificate's Authority Information Access extension: how and where to
+    /// reach something about its issuer, such as its certificate (`caIssuers`) or an OCSP
+    /// responder.
+    pub struct AccessDescription;
+}
+
+impl AccessDescriptionRef {
+    /// The access method, such as [`Nid::AD_CA_ISSUERS`] or [`Nid::AD_OCSP`].
+    #[must_use]
+    pub fn method(&self) -> &Asn1ObjectRef {
+        unsafe { Asn1ObjectRef::from_ptr((*self.as_ptr()).method) }
+    }
+
+    /// Where the method reaches it, usually a URI.
+    #[must_use]
+    pub fn location(&self) -> &GeneralNameRef {
+        unsafe { GeneralNameRef::from_ptr((*self.as_ptr()).location) }
+    }
+}
+
+impl Stackable for AccessDescription {
+    type StackType = ffi::stack_st_ACCESS_DESCRIPTION;
 }
 
 foreign_type_and_impl_send_sync! {

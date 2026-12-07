@@ -3,7 +3,7 @@ use crate::ssl::{
     ErrorCode, HandshakeError, SslContextBuilder, SslMethod, SslRef, SslStream, SslVerifyMode,
     VerifyJob,
 };
-use crate::x509::{X509VerifyError, X509VerifyResult};
+use crate::x509::{X509Ref, X509VerifyError, X509VerifyResult, X509};
 use std::io::Read;
 use std::net::TcpStream;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -291,4 +291,122 @@ fn verify_mode_none_ignores_failure() {
 fn requires_x509_support() {
     let mut ctx = unsafe { SslContextBuilder::new(SslMethod::tls_with_buffer()) }.unwrap();
     ctx.set_async_default_verify(spawn_thread);
+}
+
+/// The certificates the missing-issuers callback was asked about, by subject.
+type Asked = Arc<Mutex<Vec<String>>>;
+
+fn subject(cert: &X509Ref) -> String {
+    cert.subject_name()
+        .entries()
+        .map(|e| e.data().as_utf8().unwrap().to_string())
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
+/// A server that sends the leaf of test/cert-with-intermediate.pem without its intermediate, and
+/// whose handshake fails if `fails`.
+fn server_without_intermediate(fails: bool) -> Server {
+    let mut server = Server::builder();
+    let leaf = X509::from_pem(include_bytes!("../../../test/cert-with-intermediate.pem")).unwrap();
+    server.ctx().set_certificate(&leaf).unwrap();
+    if fails {
+        server.should_error();
+    }
+    server.build()
+}
+
+/// A client with the missing-issuers callback `issuers`, recording what it was asked.
+fn client_with_issuers(
+    server: &Server,
+    trust_root: bool,
+    issuers: impl Fn(&X509Ref) -> Vec<X509> + Send + Sync + 'static,
+) -> (ClientSslBuilder, Asked) {
+    let mut client = if trust_root {
+        server.client_with_root_ca()
+    } else {
+        server.client()
+    };
+    client.ctx().set_verify(SslVerifyMode::PEER);
+    client.ctx().set_async_default_verify(spawn_thread);
+    let asked = Asked::default();
+    let seen = asked.clone();
+    let issuers = Arc::new(issuers);
+    client.ctx().set_missing_issuers_callback(move |_| {
+        let (seen, issuers) = (seen.clone(), issuers.clone());
+        move |cert: &X509Ref| {
+            seen.lock().unwrap().push(subject(cert));
+            issuers(cert)
+        }
+    });
+    let client = client.build();
+    let mut client = client.builder();
+    expect_server_cert(client.ssl());
+    (client, asked)
+}
+
+fn intermediate() -> X509 {
+    X509::from_pem(include_bytes!("../../../test/intermediate-ca.pem")).unwrap()
+}
+
+fn root() -> X509 {
+    X509::from_pem(include_bytes!("../../../test/root-ca.pem")).unwrap()
+}
+
+/// The issuer the peer left out comes from the callback, and the chain verifies.
+#[test]
+fn missing_issuers_complete_the_chain() {
+    let server = server_without_intermediate(false);
+    let (client, asked) = client_with_issuers(&server, true, |_| vec![intermediate()]);
+    let mut stream = connect_async(client).unwrap();
+    stream.read_exact(&mut [0]).unwrap();
+    assert_eq!(stream.ssl().verify_result(), Ok(()));
+    let leaf = X509::from_pem(include_bytes!("../../../test/cert-with-intermediate.pem")).unwrap();
+    assert_eq!(*asked.lock().unwrap(), [subject(&leaf)]);
+}
+
+/// Without an issuer from the callback the verification fails as it would without the callback.
+#[test]
+fn without_issuers_the_verification_fails_as_before() {
+    let server = server_without_intermediate(true);
+    let (client, asked) = client_with_issuers(&server, true, |_| Vec::new());
+    let (_, result) = connect_async(client).err().unwrap();
+    assert_eq!(
+        result,
+        Err(X509VerifyError::UNABLE_TO_GET_ISSUER_CERT_LOCALLY)
+    );
+    assert_eq!(asked.lock().unwrap().len(), 1);
+}
+
+/// A root the callback hands over is no trust anchor: it is asked a second time, for the
+/// intermediate's issuer, and the chain still ends at a root the store does not hold.
+#[test]
+fn issuers_from_the_callback_are_not_trusted() {
+    let server = server_without_intermediate(true);
+    let (client, asked) = client_with_issuers(&server, false, |cert| {
+        if subject(cert).ends_with("Intermediate") {
+            vec![root()]
+        } else {
+            vec![intermediate()]
+        }
+    });
+    let (_, result) = connect_async(client).err().unwrap();
+    assert_eq!(
+        result,
+        Err(X509VerifyError::SELF_SIGNED_CERT_IN_CHAIN)
+    );
+    assert_eq!(asked.lock().unwrap().len(), 2);
+}
+
+/// A callback that answers with certificates the chain already holds ends the rounds.
+#[test]
+fn known_issuers_end_the_rounds() {
+    let server = server_without_intermediate(true);
+    let (client, asked) = client_with_issuers(&server, false, |_| vec![intermediate()]);
+    let (_, result) = connect_async(client).err().unwrap();
+    assert_eq!(
+        result,
+        Err(X509VerifyError::UNABLE_TO_GET_ISSUER_CERT_LOCALLY)
+    );
+    assert_eq!(asked.lock().unwrap().len(), 2);
 }

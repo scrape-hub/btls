@@ -1,12 +1,16 @@
 //! BoringSSL's built-in certificate verification, run on another thread.
 
 use super::async_callbacks::TASK_WAKER_INDEX;
-use super::{Ssl, SslAlert, SslContextBuilder, SslRef, SslVerifyError, SslVerifyMode};
+use super::{
+    Ssl, SslAlert, SslContext, SslContextBuilder, SslRef, SslVerifyError, SslVerifyMode,
+};
+use crate::error::ErrorStack;
 use crate::ex_data::Index;
 use crate::ffi;
 use crate::stack::{Stack, StackRef};
 use crate::x509::store::{X509Store, X509StoreRef};
-use crate::x509::{X509StoreContext, X509VerifyError, X509};
+use crate::x509::verify::X509VerifyParam;
+use crate::x509::{X509Ref, X509StoreContext, X509VerifyError, X509};
 use foreign_types::{ForeignType, ForeignTypeRef};
 use std::ffi::{c_int, c_long};
 use std::mem;
@@ -25,6 +29,20 @@ static PENDING_INDEX: LazyLock<Index<Ssl, Option<Pending>>> =
 /// The verify result of a failed verification, see [`verify_error`].
 static VERIFY_ERROR_INDEX: LazyLock<Index<Ssl, c_int>> =
     LazyLock::new(|| Ssl::new_ex_index().unwrap());
+
+/// The lookup of missing issuers one verification uses, see
+/// [`SslContextBuilder::set_missing_issuers_callback`].
+type Lookup = Box<dyn Fn(&X509Ref) -> Vec<X509> + Send>;
+
+/// The callback of [`SslContextBuilder::set_missing_issuers_callback`].
+type MissingIssuers = Arc<dyn Fn(&SslRef) -> Lookup + Send + Sync>;
+
+static MISSING_ISSUERS_INDEX: LazyLock<Index<SslContext, MissingIssuers>> =
+    LazyLock::new(|| SslContext::new_ex_index().unwrap());
+
+/// How often one verification asks for missing issuers: each answer can only complete one more
+/// level of the chain.
+pub const MAX_ISSUER_ROUNDS: usize = 5;
 
 impl SslContextBuilder {
     /// Verifies the peer's certificate chain the way BoringSSL's built-in verification does,
@@ -68,6 +86,31 @@ impl SslContextBuilder {
         self.set_custom_verify_callback(SslVerifyMode::from_bits_retain(mode), move |ssl| {
             verify(ssl, &spawn)
         });
+    }
+}
+
+impl SslContextBuilder {
+    /// Lets [`Self::set_async_default_verify`] complete a chain the peer sent without an issuer,
+    /// as Chrome does by fetching it from the URLs in the certificates' Authority Information
+    /// Access extension.
+    ///
+    /// When a verification starts, `start` gets the connection on the handshake's thread and
+    /// returns the lookup for that verification, which may take what it needs from the
+    /// connection (such as the proxy it goes through). When the verification fails because a
+    /// certificate's issuer is missing ([`X509VerifyError::UNABLE_TO_GET_ISSUER_CERT_LOCALLY`],
+    /// [`X509VerifyError::UNABLE_TO_VERIFY_LEAF_SIGNATURE`] or
+    /// [`X509VerifyError::UNABLE_TO_GET_ISSUER_CERT`]), the lookup gets that certificate on the
+    /// verification's thread, where it may block. The certificates it returns join the peer's
+    /// chain as untrusted ones, never as trust anchors, and the chain is verified again, at most
+    /// [`MAX_ISSUER_ROUNDS`] times. If it returns none the chain does not hold already, the
+    /// verification fails as it would without the callback.
+    pub fn set_missing_issuers_callback<F, L>(&mut self, start: F)
+    where
+        F: Fn(&SslRef) -> L + Send + Sync + 'static,
+        L: Fn(&X509Ref) -> Vec<X509> + Send + 'static,
+    {
+        let issuers: MissingIssuers = Arc::new(move |ssl| Box::new(start(ssl)) as Lookup);
+        self.set_ex_data(*MISSING_ISSUERS_INDEX, issuers);
     }
 }
 
@@ -285,7 +328,22 @@ static CHAIN_KEPT_ALIVE_INDEX: LazyLock<Index<X509StoreContext, Stack<X509>>> =
 
 /// An `X509_STORE_CTX` set up like the one BoringSSL's built-in verification uses. It owns the
 /// store and the certificates, so it can outlive the handshake and move to another thread.
-struct Verification(X509StoreContext);
+struct Verification {
+    ctx: X509StoreContext,
+    /// With a missing-issuers callback: what a new context needs when the chain grows (a
+    /// context verifies once).
+    retry: Option<Retry>,
+}
+
+struct Retry {
+    issuers: Lookup,
+    store: X509Store,
+    /// The peer's certificates, leaf first, and those `issuers` added.
+    chain: Vec<X509>,
+    param: X509VerifyParam,
+    /// `X509_STORE_CTX_set_default`'s name for the peer's side.
+    purpose: &'static std::ffi::CStr,
+}
 
 impl Verification {
     /// Sets up the verification of `ssl`'s peer chain via [`ffi::SSL_new_peer_chain_verify_ctx`],
@@ -329,17 +387,121 @@ impl Verification {
             ffi::X509_STORE_CTX_set_chain(ctx.as_ptr(), owned_chain.as_ptr());
             ctx.set_ex_data(*CHAIN_KEPT_ALIVE_INDEX, owned_chain);
 
-            Ok((Verification(ctx), chain))
+            let retry = match ssl.ssl_context().ex_data(*MISSING_ISSUERS_INDEX) {
+                Some(issuers) => {
+                    let param = X509VerifyParam::new().map_err(internal_error)?;
+                    let copied = ffi::X509_VERIFY_PARAM_set1(
+                        param.as_ptr(),
+                        ffi::X509_STORE_CTX_get0_param(ctx.as_ptr()),
+                    );
+                    if copied != 1 {
+                        return Err(SslAlert::INTERNAL_ERROR);
+                    }
+                    Some(Retry {
+                        issuers: issuers(ssl),
+                        store: X509StoreRef::from_ptr(ffi::X509_STORE_CTX_get0_store(
+                            ctx.as_ptr(),
+                        ))
+                        .to_owned(),
+                        chain: chain.clone(),
+                        param,
+                        purpose: if ssl.is_server() {
+                            c"ssl_client"
+                        } else {
+                            c"ssl_server"
+                        },
+                    })
+                }
+                None => None,
+            };
+
+            Ok((Verification { ctx, retry }, chain))
         }
     }
 
-    fn run(self) -> Outcome {
-        unsafe {
-            let ok = ffi::X509_verify_cert(self.0.as_ptr()) > 0;
-            let error = ffi::X509_STORE_CTX_get_error(self.0.as_ptr());
-            // Do not leave errors it queued on this thread for unrelated work to find.
-            ffi::ERR_clear_error();
-            Outcome::Verified { ok, error }
+    fn run(mut self) -> Outcome {
+        let mut rounds = 0;
+        loop {
+            let (ok, error) = unsafe {
+                let ok = ffi::X509_verify_cert(self.ctx.as_ptr()) > 0;
+                let error = ffi::X509_STORE_CTX_get_error(self.ctx.as_ptr());
+                // Do not leave errors it queued on this thread for unrelated work to find.
+                ffi::ERR_clear_error();
+                (ok, error)
+            };
+            let outcome = Outcome::Verified { ok, error };
+            if ok || rounds == MAX_ISSUER_ROUNDS || !lacks_issuer(error) {
+                return outcome;
+            }
+            let (Some(retry), Some(cert)) = (self.retry.as_mut(), self.ctx.current_cert()) else {
+                return outcome;
+            };
+            if retry.add_issuers(cert) == 0 {
+                return outcome;
+            }
+            let Ok(ctx) = retry.context() else {
+                return outcome;
+            };
+            self.ctx = ctx;
+            rounds += 1;
         }
+    }
+}
+
+/// Whether a verify result means that a certificate's issuer was not found.
+fn lacks_issuer(error: c_int) -> bool {
+    matches!(
+        error,
+        ffi::X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT
+            | ffi::X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY
+            | ffi::X509_V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE
+    )
+}
+
+impl Retry {
+    /// Asks the callback for issuers of `cert` and keeps those the chain does not hold yet;
+    /// returns how many it kept.
+    fn add_issuers(&mut self, cert: &X509Ref) -> usize {
+        let before = self.chain.len();
+        for issuer in (self.issuers)(cert) {
+            let Ok(der) = issuer.to_der() else { continue };
+            let known = self
+                .chain
+                .iter()
+                .any(|held| held.to_der().is_ok_and(|held| held == der));
+            if !known {
+                self.chain.push(issuer);
+            }
+        }
+        self.chain.len() - before
+    }
+
+    /// A new context for the chain with the same store and verify parameters, set up as
+    /// [`ffi::SSL_new_peer_chain_verify_ctx`] sets up the first.
+    fn context(&self) -> Result<X509StoreContext, ErrorStack> {
+        let mut ctx = X509StoreContext::new()?;
+        let mut untrusted = Stack::new()?;
+        for cert in &self.chain {
+            untrusted.push(cert.clone())?;
+        }
+        unsafe {
+            crate::cvt(ffi::X509_STORE_CTX_init(
+                ctx.as_ptr(),
+                self.store.as_ptr(),
+                self.chain[0].as_ptr(),
+                untrusted.as_ptr(),
+            ))?;
+            crate::cvt(ffi::X509_STORE_CTX_set_default(
+                ctx.as_ptr(),
+                self.purpose.as_ptr(),
+            ))?;
+            crate::cvt(ffi::X509_VERIFY_PARAM_set1(
+                ffi::X509_STORE_CTX_get0_param(ctx.as_ptr()),
+                self.param.as_ptr(),
+            ))?;
+        }
+        ctx.set_ex_data(*STORE_KEPT_ALIVE_INDEX, self.store.clone());
+        ctx.set_ex_data(*CHAIN_KEPT_ALIVE_INDEX, untrusted);
+        Ok(ctx)
     }
 }
