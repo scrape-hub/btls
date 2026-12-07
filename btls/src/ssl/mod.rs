@@ -4011,6 +4011,13 @@ impl SslRef {
         unsafe { ffi::SSL_set_ech_grease_payload_len(self.as_ptr(), len) }
     }
 
+    /// Makes ECH GREASE fill its `enc` field with 32 random bytes, as NSS (Firefox) does, instead
+    /// of an X25519 public key, whose top bit is always clear.
+    #[corresponds(SSL_set_ech_grease_random_enc)]
+    pub fn set_ech_grease_random_enc(&mut self, enable: bool) {
+        unsafe { ffi::SSL_set_ech_grease_random_enc(self.as_ptr(), enable.into()) }
+    }
+
     /// Asks the server, as a client, for `num_bytes` of padding in its EncryptedExtensions
     /// (TLS 1.3 only), with the server_padding extension (0x12e0, not IANA-assigned). Chrome
     /// sends it, over TCP and QUIC, while its Finch feature `AddTLSServerHandshakePadding` is on.

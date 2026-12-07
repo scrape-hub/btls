@@ -147,10 +147,10 @@ index a971b0f5..7be229ab 100644
    ssl/ssl_c_test.c \
    ssl/ssl_internal_test.cc \
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index dfd0de60..4d6031d2 100644
+index 651a230e..694b9290 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -5794,6 +5794,33 @@ OPENSSL_EXPORT void SSL_set_permute_extensions(SSL *ssl, int enabled);
+@@ -5799,6 +5799,33 @@ OPENSSL_EXPORT void SSL_set_permute_extensions(SSL *ssl, int enabled);
  // order instead of a random one.
  OPENSSL_EXPORT int SSL_CTX_set_extension_order(SSL_CTX *ctx, const uint16_t *ids, int num);
  
@@ -253,7 +253,7 @@ index 7946b41e..549da124 100644
    uint8_t ech_enc[EVP_HPKE_MAX_ENC_LENGTH];
    size_t ech_enc_len;
 diff --git a/ssl/internal.h b/ssl/internal.h
-index df962d9e..ec7a94c6 100644
+index 7488e6b9..4cb84020 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
 @@ -805,6 +805,31 @@ enum ssl_open_record_t tls_open_record(SSLImpl *ssl, uint8_t *out_type,
@@ -329,7 +329,7 @@ index df962d9e..ec7a94c6 100644
    uint8_t server_random[SSL3_RANDOM_SIZE] = {0};
    uint8_t client_random[SSL3_RANDOM_SIZE] = {0};
  
-@@ -3626,6 +3678,9 @@ struct SSL_CONFIG {
+@@ -3630,6 +3682,9 @@ struct SSL_CONFIG {
    // to negotiate and convey application settings.
    bool alps_use_new_codepoint : 1;
  
@@ -339,7 +339,7 @@ index df962d9e..ec7a94c6 100644
    // server_padding_enabled is true iff the server is willing to send additional
    // padding to clients that request it through the server padding extension.
    bool server_padding_enabled : 1;
-@@ -3901,6 +3956,18 @@ bool ssl_parse_clienthello_tlsext(SSL_HANDSHAKE *hs,
+@@ -3905,6 +3960,18 @@ bool ssl_parse_clienthello_tlsext(SSL_HANDSHAKE *hs,
                                    const SSL_CLIENT_HELLO *client_hello);
  bool ssl_parse_serverhello_tlsext(SSL_HANDSHAKE *hs, const CBS *extensions);
  
@@ -358,7 +358,7 @@ index df962d9e..ec7a94c6 100644
  #define tlsext_tick_md EVP_sha256
  
  // ssl_process_ticket processes a session ticket from the client. It returns
-@@ -4280,6 +4347,9 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
+@@ -4284,6 +4351,9 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
    // as the order to be used to write the ssl extensions.
    bssl::Array<uint16_t> extension_order;
  

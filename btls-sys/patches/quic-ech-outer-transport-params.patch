@@ -1,5 +1,5 @@
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 780e41e9..dfd0de60 100644
+index bc060786..651a230e 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
 @@ -4589,6 +4589,25 @@ OPENSSL_EXPORT int SSL_set_quic_transport_params(SSL *ssl,
@@ -74,7 +74,7 @@ index 23cecff7..d04372ff 100644
        hs, out_compressible, /*use_legacy_codepoint=*/false);
  }
 diff --git a/ssl/internal.h b/ssl/internal.h
-index 8c544ceb..df962d9e 100644
+index 7e320c7e..7488e6b9 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
 @@ -3527,6 +3527,11 @@ struct SSL_CONFIG {

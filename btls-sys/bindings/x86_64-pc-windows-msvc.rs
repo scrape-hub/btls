@@ -22167,6 +22167,9 @@ extern "C" {
     pub fn SSL_set_ech_grease_payload_len(ssl: *mut SSL, len: u16);
 }
 extern "C" {
+    pub fn SSL_set_ech_grease_random_enc(ssl: *mut SSL, enable: ::std::os::raw::c_int);
+}
+extern "C" {
     pub fn SSL_set_reject_unusable_ech_config(ssl: *mut SSL, enable: ::std::os::raw::c_int);
 }
 extern "C" {

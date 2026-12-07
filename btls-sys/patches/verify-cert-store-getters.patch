@@ -14,7 +14,7 @@ index 896337f8..06ff9c2e 100644
    return ctx->ctx;
  }
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 8c2b22d6..780e41e9 100644
+index 237fb69e..bc060786 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
 @@ -3191,6 +3191,11 @@ OPENSSL_EXPORT void SSL_CTX_set_cert_verify_callback(
