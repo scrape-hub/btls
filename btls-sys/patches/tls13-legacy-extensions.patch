@@ -1,8 +1,8 @@
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 59b16f0a..c13f912e 100644
+index b77e71d0..402abca0 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -5742,6 +5742,13 @@ OPENSSL_EXPORT void SSL_set_permute_extensions(SSL *ssl, int enabled);
+@@ -5737,6 +5737,13 @@ OPENSSL_EXPORT void SSL_set_permute_extensions(SSL *ssl, int enabled);
  // order instead of a random one.
  OPENSSL_EXPORT int SSL_CTX_set_extension_order(SSL_CTX *ctx, const uint16_t *ids, int num);
  
@@ -13,14 +13,14 @@ index 59b16f0a..c13f912e 100644
 +OPENSSL_EXPORT void SSL_CTX_set_tls13_legacy_extensions(SSL_CTX *ctx,
 +                                                        int enabled);
 +
- // SSL_set_record_size_limit configures whether sockets on `ssl` should
- // send record size limit extension.
- OPENSSL_EXPORT void SSL_set_record_size_limit(SSL *ssl, uint16_t limit);
+ 
+ // SSL_CTX_set_preserve_tls13_cipher_list configures whether the TLS 1.3 ciphers
+ // named in a later `SSL_CTX_set_cipher_list` call become the TLS 1.3 cipher list
 diff --git a/ssl/extensions.cc b/ssl/extensions.cc
-index 40eb6022..7bb0c6f3 100644
+index 77be5a6b..c62f32de 100644
 --- a/ssl/extensions.cc
 +++ b/ssl/extensions.cc
-@@ -720,7 +720,8 @@ static bool ext_ri_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -712,7 +712,8 @@ static bool ext_ri_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
                                     ssl_client_hello_type_t type) {
    const SSLImpl *const ssl = hs->ssl;
    // Renegotiation indication is not necessary in TLS 1.3.
@@ -30,7 +30,7 @@ index 40eb6022..7bb0c6f3 100644
       type == ssl_client_hello_inner ||
       (SSL_get_options(hs->ssl) & SSL_OP_NO_RENEGOTIATION)) {
      return true;
-@@ -885,7 +886,9 @@ static bool ext_ems_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -877,7 +878,9 @@ static bool ext_ems_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
                                      CBB *out_compressible,
                                      ssl_client_hello_type_t type) {
    // Extended master secret is not necessary in TLS 1.3.
@@ -42,10 +42,10 @@ index 40eb6022..7bb0c6f3 100644
    }
  
 diff --git a/ssl/internal.h b/ssl/internal.h
-index daf37962..000da8ff 100644
+index 2c942ee5..df8718ce 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
-@@ -4275,6 +4275,10 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
+@@ -4263,6 +4263,10 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
    // It is only effective on the client side.
    bool preserve_tls13_cipher_list : 1;
  
@@ -57,7 +57,7 @@ index daf37962..000da8ff 100644
   private:
    friend RefCounted;
 diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
-index b7c643e9..7d228b39 100644
+index 6eae8357..186bd9c7 100644
 --- a/ssl/ssl_lib.cc
 +++ b/ssl/ssl_lib.cc
 @@ -376,7 +376,8 @@ bssl::SSLContext::SSLContext(const SSL_METHOD *ssl_method)
@@ -70,7 +70,7 @@ index b7c643e9..7d228b39 100644
    CRYPTO_new_ex_data(&ex_data);
  }
  
-@@ -3393,6 +3394,10 @@ int SSL_CTX_set_extension_order(SSL_CTX *ctx, const uint16_t *ids, int num) {
+@@ -3380,6 +3381,10 @@ int SSL_CTX_set_extension_order(SSL_CTX *ctx, const uint16_t *ids, int num) {
    return 1;
  }
  

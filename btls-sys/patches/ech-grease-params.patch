@@ -1,8 +1,8 @@
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 95d67c37..bd78b741 100644
+index d6bdd04c..8c2b22d6 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -4762,6 +4762,18 @@ OPENSSL_EXPORT const char *SSL_early_data_reason_string(
+@@ -4757,6 +4757,18 @@ OPENSSL_EXPORT const char *SSL_early_data_reason_string(
  // ECH extension when no supported ECHConfig is available.
  OPENSSL_EXPORT void SSL_set_enable_ech_grease(SSL *ssl, int enable);
  
@@ -83,7 +83,7 @@ index a8bec51d..ec04110d 100644
                               size_t ech_config_list_len) {
    auto *ssl_impl = FromOpaque(ssl);
 diff --git a/ssl/internal.h b/ssl/internal.h
-index 71f4eb4f..8e445cb9 100644
+index 1051d5b0..8c544ceb 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
 @@ -3567,6 +3567,12 @@ struct SSL_CONFIG {
@@ -99,7 +99,7 @@ index 71f4eb4f..8e445cb9 100644
    // ech_grease_enabled controls whether ECH GREASE may be sent in the
    // ClientHello.
    bool ech_grease_enabled : 1;
-@@ -3630,6 +3636,12 @@ struct SSL_CONFIG {
+@@ -3624,6 +3630,12 @@ struct SSL_CONFIG {
    // be preserved, potentially preferring ChaCha20-Poly1305 over AES-GCM ciphers.
    // It is only effective on the client side.
    bool preserve_tls13_cipher_list : 1;
@@ -112,7 +112,7 @@ index 71f4eb4f..8e445cb9 100644
  };
  
  // From RFC 8446, used in determining PSK modes.
-@@ -4284,6 +4296,12 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
+@@ -4272,6 +4284,12 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
    // It is only effective on the client side.
    bool preserve_tls13_cipher_list : 1;
  
@@ -126,7 +126,7 @@ index 71f4eb4f..8e445cb9 100644
    // and renegotiation_info even if it only offers TLS 1.3.
    bool tls13_legacy_extensions : 1;
 diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
-index b7efa0ca..06464767 100644
+index 89020325..d8e313c7 100644
 --- a/ssl/ssl_lib.cc
 +++ b/ssl/ssl_lib.cc
 @@ -377,6 +377,8 @@ bssl::SSLContext::SSLContext(const SSL_METHOD *ssl_method)
@@ -138,8 +138,8 @@ index b7efa0ca..06464767 100644
        tls13_legacy_extensions(false) {
    CRYPTO_new_ex_data(&ex_data);
  }
-@@ -563,6 +565,8 @@ SSL *SSL_new(SSL_CTX *ctx) {
-   ssl->config->record_size_limit = ctx_impl->record_size_limit;
+@@ -560,6 +562,8 @@ SSL *SSL_new(SSL_CTX *ctx) {
+   ssl->quic_method = ctx_impl->quic_method;
    ssl->config->preserve_tls13_cipher_list =
        ctx_impl->preserve_tls13_cipher_list;
 +  ssl->config->aes_hw_override = ctx_impl->aes_hw_override;
@@ -147,7 +147,7 @@ index b7efa0ca..06464767 100644
  
    if (!ssl->method->ssl_new(ssl.get()) ||
        !ssl->ctx->x509_method->ssl_new(ssl->s3->hs.get())) {
-@@ -587,7 +591,9 @@ SSL_CONFIG::SSL_CONFIG(SSLImpl *ssl_arg)
+@@ -584,7 +588,9 @@ SSL_CONFIG::SSL_CONFIG(SSLImpl *ssl_arg)
        disable_second_keyshare(false),
        alps_use_new_codepoint(true),
        server_padding_enabled(false),
@@ -158,7 +158,7 @@ index b7efa0ca..06464767 100644
    assert(ssl);
  }
  
-@@ -2394,7 +2400,10 @@ void SSL_set_preserve_tls13_cipher_list(SSL *ssl,
+@@ -2381,7 +2387,10 @@ void SSL_set_preserve_tls13_cipher_list(SSL *ssl,
  }
  
  void SSL_CTX_set_aes_hw_override(SSL_CTX *ctx, int override_value) {
@@ -170,7 +170,7 @@ index b7efa0ca..06464767 100644
                                             !!override_value);
  }
  
-@@ -2403,6 +2412,8 @@ void SSL_set_aes_hw_override(SSL *ssl, int override_value) {
+@@ -2390,6 +2399,8 @@ void SSL_set_aes_hw_override(SSL *ssl, int override_value) {
    if (!ssl_impl->config) {
      return;
    }

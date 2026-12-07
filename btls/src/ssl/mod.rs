@@ -105,7 +105,7 @@ pub use self::async_callbacks::{
     BoxCustomVerifyFuture, BoxGetSessionFinish, BoxGetSessionFuture, BoxPrivateKeyMethodFinish,
     BoxPrivateKeyMethodFuture, BoxSelectCertFinish, BoxSelectCertFuture, ExDataFuture,
 };
-pub use self::async_verify::VerifyJob;
+pub use self::async_verify::{VerifyJob, MAX_ISSUER_ROUNDS};
 pub use self::connector::{
     ConnectConfiguration, SslAcceptor, SslAcceptorBuilder, SslConnector, SslConnectorBuilder,
 };
@@ -3443,6 +3443,27 @@ impl SslRef {
         }
     }
 
+    /// Returns the peer's ALPS (application-layer protocol settings) value, or `None` if ALPS
+    /// was not negotiated.
+    ///
+    /// The value may be empty. It is available once the handshake has negotiated ALPS.
+    #[corresponds(SSL_get0_peer_application_settings)]
+    pub fn peer_application_settings(&self) -> Option<&[u8]> {
+        unsafe {
+            if ffi::SSL_has_application_settings(self.as_ptr()) == 0 {
+                return None;
+            }
+            let mut data = ptr::null();
+            let mut len = 0;
+            ffi::SSL_get0_peer_application_settings(self.as_ptr(), &mut data, &mut len);
+            if data.is_null() {
+                Some(&[])
+            } else {
+                Some(slice::from_raw_parts(data, len))
+            }
+        }
+    }
+
     /// Enables the DTLS extension "use_srtp" as defined in RFC5764.
     #[corresponds(SSL_set_tlsext_use_srtp)]
     pub fn set_tlsext_use_srtp(&mut self, protocols: &str) -> Result<(), ErrorStack> {
@@ -4041,16 +4062,24 @@ impl SslRef {
         }
     }
 
-    /// Sets application settings flag for ALPS (Application-Layer Protocol Negotiation).
+    /// Enables ALPS (application-layer protocol settings) for the ALPN protocol `proto`, sending
+    /// `settings` to the peer, or an empty value if `None`.
+    ///
+    /// The peer's value is available with [`Self::peer_application_settings`].
     #[corresponds(SSL_add_application_settings)]
-    pub fn add_application_settings(&mut self, alps: &[u8]) -> Result<(), ErrorStack> {
+    pub fn add_application_settings(
+        &mut self,
+        proto: &[u8],
+        settings: Option<&[u8]>,
+    ) -> Result<(), ErrorStack> {
+        let settings = settings.unwrap_or_default();
         unsafe {
             cvt(ffi::SSL_add_application_settings(
                 self.as_ptr(),
-                alps.as_ptr(),
-                alps.len(),
-                std::ptr::null(),
-                0,
+                proto.as_ptr(),
+                proto.len(),
+                settings.as_ptr(),
+                settings.len(),
             ))
             .map(|_| ())
         }

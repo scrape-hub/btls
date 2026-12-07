@@ -1,8 +1,8 @@
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index bc7555b4..59b16f0a 100644
+index d682a9c1..b77e71d0 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -5716,9 +5716,17 @@ OPENSSL_EXPORT void SSL_CTX_set_retain_only_sha256_of_client_certs(SSL_CTX *ctx,
+@@ -5711,9 +5711,17 @@ OPENSSL_EXPORT void SSL_CTX_set_retain_only_sha256_of_client_certs(SSL_CTX *ctx,
  
  // SSL_CTX_set_grease_enabled configures whether sockets on `ctx` should enable
  // GREASE. See RFC 8701.
@@ -22,10 +22,10 @@ index bc7555b4..59b16f0a 100644
  // SSL_CTX_set_permute_extensions configures whether sockets on `ctx` should
  // permute extensions. For now, this is only implemented for the ClientHello.
 diff --git a/ssl/extensions.cc b/ssl/extensions.cc
-index 3d6d5087..40eb6022 100644
+index 81fdba28..77be5a6b 100644
 --- a/ssl/extensions.cc
 +++ b/ssl/extensions.cc
-@@ -1053,7 +1053,7 @@ static bool ext_sigalgs_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -1045,7 +1045,7 @@ static bool ext_sigalgs_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
      return false;
    }
    // Add a fake signature algorithm. See RFC 8701.
@@ -35,10 +35,10 @@ index 3d6d5087..40eb6022 100644
                     ssl_get_grease_value(hs, ssl_grease_signature_algorithm))) {
      return false;
 diff --git a/ssl/internal.h b/ssl/internal.h
-index ca8bc364..daf37962 100644
+index 0aa9a741..2c942ee5 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
-@@ -4231,6 +4231,11 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
+@@ -4225,6 +4225,11 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
    // grease_enabled is whether GREASE (RFC 8701) is enabled.
    bool grease_enabled : 1;
  
@@ -51,7 +51,7 @@ index ca8bc364..daf37962 100644
    bool permute_extensions : 1;
  
 diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
-index f164db7b..b7c643e9 100644
+index 1fe07c47..6eae8357 100644
 --- a/ssl/ssl_lib.cc
 +++ b/ssl/ssl_lib.cc
 @@ -369,6 +369,7 @@ bssl::SSLContext::SSLContext(const SSL_METHOD *ssl_method)
@@ -62,7 +62,7 @@ index f164db7b..b7c643e9 100644
        permute_extensions(false),
        disable_second_keyshare(false),
        allow_unknown_alpn_protos(false),
-@@ -3367,6 +3368,10 @@ void SSL_CTX_set_grease_enabled(SSL_CTX *ctx, int enabled) {
+@@ -3354,6 +3355,10 @@ void SSL_CTX_set_grease_enabled(SSL_CTX *ctx, int enabled) {
    FromOpaque(ctx)->grease_enabled = !!enabled;
  }
  

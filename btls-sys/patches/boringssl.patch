@@ -94,26 +94,26 @@ index 339e34a9..0fe6f7b3 100644
  OPENSSL_EXPORT const EVP_AEAD *EVP_aead_des_ede3_cbc_sha1_tls_implicit_iv(void);
  
 diff --git a/include/openssl/nid.h b/include/openssl/nid.h
-index 39b406ec..9118e4eb 100644
+index b2e2bde2..58fcae4f 100644
 --- a/include/openssl/nid.h
 +++ b/include/openssl/nid.h
-@@ -5555,6 +5555,11 @@ extern "C" {
- #define OBJ_ENC_pe_mtcCertificationAuthority_SHA256 \
-   0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x01, 0x26
+@@ -5565,6 +5565,11 @@ extern "C" {
+ #define OBJ_rdna_unsigned 1L, 3L, 6L, 1L, 5L, 5L, 7L, 25L, 1L
+ #define OBJ_ENC_rdna_unsigned 0x2b, 0x06, 0x01, 0x05, 0x05, 0x07, 0x19, 0x01
  
 +#define SN_ffdhe2048 "ffdhe2048"
-+#define NID_ffdhe2048 972
++#define NID_ffdhe2048 981
 +
 +#define SN_ffdhe3072 "ffdhe3072"
-+#define NID_ffdhe3072 973
++#define NID_ffdhe3072 982
  
  #if defined(__cplusplus)
  } /* extern C */
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 67b65378..67f06501 100644
+index 2511e6b1..09d82d21 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -656,6 +656,12 @@ OPENSSL_EXPORT int SSL_version(const SSL *ssl);
+@@ -655,6 +655,12 @@ OPENSSL_EXPORT int SSL_version(const SSL *ssl);
  #define SSL_OP_NO_DTLSv1 SSL_OP_NO_TLSv1
  #define SSL_OP_NO_DTLSv1_2 SSL_OP_NO_TLSv1_2
  
@@ -126,18 +126,7 @@ index 67b65378..67f06501 100644
  // SSL_CTX_set_options enables all options set in `options` (which should be one
  // or more of the `SSL_OP_*` values, ORed together) in `ctx`. It returns a
  // bitmask representing the resulting enabled options.
-@@ -1314,6 +1320,10 @@ OPENSSL_EXPORT int SSL_set_signing_algorithm_prefs(SSL *ssl,
-                                                    const uint16_t *prefs,
-                                                    size_t num_prefs);
- 
-+// SSL_CTX_set_delegated_credentials sets the set of signature algorithms supported
-+// by the client.
-+OPENSSL_EXPORT int SSL_CTX_set_delegated_credentials(SSL_CTX *ctx, const char *str);
-+
- 
- // Certificate and private key convenience functions.
- 
-@@ -1583,6 +1593,18 @@ DEFINE_CONST_STACK_OF(SSL_CIPHER)
+@@ -1582,6 +1588,18 @@ DEFINE_CONST_STACK_OF(SSL_CIPHER)
  #define SSL_CIPHER_PSK_WITH_AES_128_CBC_SHA 0x008c
  #define SSL_CIPHER_PSK_WITH_AES_256_CBC_SHA 0x008d
  #define SSL_CIPHER_RSA_WITH_3DES_EDE_CBC_SHA 0x000a
@@ -156,7 +145,7 @@ index 67b65378..67f06501 100644
  
  // The following constants are not cipher suites, but are used in the protocol
  // as signalling values.
-@@ -2734,6 +2756,8 @@ OPENSSL_EXPORT size_t SSL_CTX_get_num_tickets(const SSL_CTX *ctx);
+@@ -2733,6 +2751,8 @@ OPENSSL_EXPORT size_t SSL_CTX_get_num_tickets(const SSL_CTX *ctx);
  #define SSL_GROUP_X25519_KYBER768_DRAFT00 0x6399
  #define SSL_GROUP_MLKEM1024 0x0202
  #define SSL_GROUP_P256_KYBER768_DRAFT00 0xfe32
@@ -165,7 +154,7 @@ index 67b65378..67f06501 100644
  
  // SSL_CTX_set1_group_ids sets the preferred groups for `ctx` to `group_ids`.
  // Each element of `group_ids` should be a unique one of the `SSL_GROUP_*`
-@@ -5689,6 +5713,45 @@ OPENSSL_EXPORT void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled);
+@@ -5688,6 +5708,38 @@ OPENSSL_EXPORT void SSL_CTX_set_permute_extensions(SSL_CTX *ctx, int enabled);
  // permute extensions. For now, this is only implemented for the ClientHello.
  OPENSSL_EXPORT void SSL_set_permute_extensions(SSL *ssl, int enabled);
  
@@ -175,13 +164,6 @@ index 67b65378..67f06501 100644
 +// order instead of a random one.
 +OPENSSL_EXPORT int SSL_CTX_set_extension_order(SSL_CTX *ctx, const uint16_t *ids, int num);
 +
-+// SSL_set_record_size_limit configures whether sockets on `ssl` should
-+// send record size limit extension.
-+OPENSSL_EXPORT void SSL_set_record_size_limit(SSL *ssl, uint16_t limit);
-+
-+// SSL_CTX_set_record_size_limit configures whether sockets on `ctx` should
-+// send record size limit extension.
-+OPENSSL_EXPORT void SSL_CTX_set_record_size_limit(SSL_CTX *ctx, uint16_t limit);
 +
 +// SSL_CTX_set_preserve_tls13_cipher_list configures whether the TLS 1.3 ciphers
 +// named in a later `SSL_CTX_set_cipher_list` call become the TLS 1.3 cipher list
@@ -225,20 +207,19 @@ index 6a5bd0bc..3fa15bb7 100644
  #define SSL_OP_NO_SSLv2 0
  #define SSL_OP_NO_SSLv3 0
 diff --git a/include/openssl/tls1.h b/include/openssl/tls1.h
-index f4b34848..66484b78 100644
+index f4b34848..540b8f90 100644
 --- a/include/openssl/tls1.h
 +++ b/include/openssl/tls1.h
-@@ -48,6 +48,9 @@ extern "C" {
+@@ -48,6 +48,8 @@ extern "C" {
  #define TLS1_AD_NO_APPLICATION_PROTOCOL 120
  #define TLS1_AD_ECH_REQUIRED 121
  
 +// Extension types from RFC 8449
-+#define TLSEXT_TYPE_record_size_limit 28
 +
  // ExtensionType values from RFC 6066
  #define TLSEXT_TYPE_server_name 0
  #define TLSEXT_TYPE_status_request 5
-@@ -174,6 +177,7 @@ extern "C" {
+@@ -174,6 +176,7 @@ extern "C" {
  // From https://www.rfc-editor.org/rfc/rfc8879.html#section-3
  #define TLSEXT_cert_compression_zlib 1
  #define TLSEXT_cert_compression_brotli 2
@@ -246,7 +227,7 @@ index f4b34848..66484b78 100644
  
  #define TLSEXT_MAXLEN_host_name 255
  
-@@ -189,14 +193,20 @@ extern "C" {
+@@ -189,14 +192,20 @@ extern "C" {
  #define TLS1_CK_ECDHE_PSK_WITH_AES_256_CBC_SHA 0x0300C036
  #define TLS1_CK_RSA_WITH_AES_128_SHA 0x0300002F
  #define TLS1_CK_RSA_WITH_AES_256_SHA 0x03000035
@@ -267,7 +248,7 @@ index f4b34848..66484b78 100644
  #define TLS1_CK_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 0x0300C02B
  #define TLS1_CK_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 0x0300C02C
  #define TLS1_CK_ECDHE_RSA_WITH_AES_128_GCM_SHA256 0x0300C02F
-@@ -223,14 +233,20 @@ extern "C" {
+@@ -223,14 +232,20 @@ extern "C" {
  #define TLS1_TXT_ECDHE_PSK_WITH_AES_256_CBC_SHA "ECDHE-PSK-AES256-CBC-SHA"
  #define TLS1_TXT_RSA_WITH_AES_128_SHA "AES128-SHA"
  #define TLS1_TXT_RSA_WITH_AES_256_SHA "AES256-SHA"
@@ -288,7 +269,7 @@ index f4b34848..66484b78 100644
  #define TLS1_TXT_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 \
    "ECDHE-ECDSA-AES128-GCM-SHA256"
  #define TLS1_TXT_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 \
-@@ -256,6 +272,24 @@ extern "C" {
+@@ -256,6 +271,24 @@ extern "C" {
  #define TLS_CT_ECDSA_FIXED_ECDH 66
  
  
@@ -314,10 +295,10 @@ index f4b34848..66484b78 100644
  }  // extern C
  #endif
 diff --git a/ssl/extensions.cc b/ssl/extensions.cc
-index 2df6fbc6..3d6d5087 100644
+index 4072c46f..81fdba28 100644
 --- a/ssl/extensions.cc
 +++ b/ssl/extensions.cc
-@@ -721,7 +721,8 @@ static bool ext_ri_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
+@@ -713,7 +713,8 @@ static bool ext_ri_add_clienthello(const SSL_HANDSHAKE *hs, CBB *out,
    const SSLImpl *const ssl = hs->ssl;
    // Renegotiation indication is not necessary in TLS 1.3.
    if (hs->min_version >= TLS1_3_VERSION ||  //
@@ -327,7 +308,7 @@ index 2df6fbc6..3d6d5087 100644
      return true;
    }
  
-@@ -2265,7 +2266,7 @@ bool ssl_ext_pre_shared_key_add_serverhello(SSL_HANDSHAKE *hs, CBB *out) {
+@@ -2257,7 +2258,7 @@ bool ssl_ext_pre_shared_key_add_serverhello(SSL_HANDSHAKE *hs, CBB *out) {
  static bool ext_psk_key_exchange_modes_add_clienthello(
      const SSL_HANDSHAKE *hs, CBB *out, CBB *out_compressible,
      ssl_client_hello_type_t type) {
@@ -336,7 +317,7 @@ index 2df6fbc6..3d6d5087 100644
      return true;
    }
    // We do not support resumption with PAKEs, so do not offer any PSK key
-@@ -3313,8 +3314,31 @@ static bool ext_quic_transport_params_add_serverhello_legacy(SSL_HANDSHAKE *hs,
+@@ -3305,8 +3306,8 @@ static bool ext_quic_transport_params_add_serverhello_legacy(SSL_HANDSHAKE *hs,
  // https://www.rfc-editor.org/rfc/rfc9345.html
  
  static bool ext_delegated_credential_add_clienthello(
@@ -344,86 +325,10 @@ index 2df6fbc6..3d6d5087 100644
 -    ssl_client_hello_type_t type) {
 +  const SSL_HANDSHAKE *hs, CBB *out, CBB *out_compressible,
 +  ssl_client_hello_type_t type) {
-+  if (hs->config->delegated_credentials.empty()) {
-+      return true;
-+  }
-+
-+  CBB contents, data;
-+  const Array<uint16_t>& signature_hash_algorithms = hs->config->delegated_credentials;
-+
-+  if (!CBB_add_u16(out, TLSEXT_TYPE_delegated_credential) ||
-+          !CBB_add_u16_length_prefixed(out, &contents) ||
-+          !CBB_add_u16_length_prefixed(&contents, &data)) {
-+      return false;
-+  }
-+
-+  for (const uint16_t alg : signature_hash_algorithms) {
-+      if (!CBB_add_u16(&data, alg)) {
-+          return false;
-+      }
-+  }
-+
-+  if (!CBB_flush(out)) {
-+      return false;
-+  }
-+
    return true;
  }
  
-@@ -4114,6 +4138,38 @@ static bool ext_server_cert_type_add_serverhello(SSL_HANDSHAKE *hs, CBB *out) {
-   return true;
- }
- 
-+static bool record_size_limit_add_clienthello(const SSL_HANDSHAKE* hs, CBB* out,
-+    CBB* out_compressible,
-+    ssl_client_hello_type_t type) {
-+    if (hs->config->record_size_limit != 0) {
-+      CBB data;
-+      const uint16_t data_ = hs->config->record_size_limit;
-+      if (!CBB_add_u16(out, TLSEXT_TYPE_record_size_limit) ||
-+          !CBB_add_u16_length_prefixed(out, &data) || !CBB_add_u16(&data, data_) ||
-+          !CBB_flush(out)) {
-+          return false;
-+      }
-+    }
-+
-+    return true;
-+  }
-+
-+static bool record_size_limit_parse_serverhello(SSL_HANDSHAKE* hs,
-+    uint8_t* out_alert,
-+    CBS* contents) {
-+    return true;
-+}
-+
-+static bool record_size_limit_parse_clienthello(SSL_HANDSHAKE* hs,
-+    uint8_t* out_alert,
-+    CBS* contents) {
-+    return true;
-+}
-+
-+static bool record_size_limit_add_serverhello(SSL_HANDSHAKE* hs, CBB* out) {
-+    return true;
-+}
-+
- // kExtensions contains all the supported extensions.
- static const struct tls_extension kExtensions[] = {
-     {
-@@ -4343,6 +4399,13 @@ static const struct tls_extension kExtensions[] = {
-         ext_server_padding_parse_clienthello,
-         ext_server_padding_add_serverhello,
-     },
-+    {
-+      TLSEXT_TYPE_record_size_limit,
-+      record_size_limit_add_clienthello,
-+      record_size_limit_parse_serverhello,
-+      record_size_limit_parse_clienthello,
-+      record_size_limit_add_serverhello,
-+    },
- };
- 
- #define kNumExtensions (sizeof(kExtensions) / sizeof(struct tls_extension))
-@@ -4354,6 +4417,75 @@ static_assert(kNumExtensions <=
+@@ -4346,6 +4347,75 @@ static_assert(kNumExtensions <=
                    sizeof(((SSL_HANDSHAKE *)nullptr)->extensions.received) * 8,
                "too many extensions for received bitset");
  
@@ -612,7 +517,7 @@ index 3d57f34d..a06d605b 100644
      CBB child;
      if (!CBB_add_u8_length_prefixed(&body, &child)) {
 diff --git a/ssl/internal.h b/ssl/internal.h
-index 0872532e..ca8bc364 100644
+index 0872532e..0aa9a741 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
 @@ -216,10 +216,11 @@ BSSL_NAMESPACE_BEGIN
@@ -694,17 +599,11 @@ index 0872532e..ca8bc364 100644
  // ssl_setup_extension_permutation computes a ClientHello extension permutation
  // for `hs`, if applicable. It returns true on success and false on error.
  bool ssl_setup_extension_permutation(SSL_HANDSHAKE *hs);
-@@ -3588,6 +3613,18 @@ struct SSL_CONFIG {
+@@ -3588,6 +3613,12 @@ struct SSL_CONFIG {
    // server_padding_enabled is true iff the server is willing to send additional
    // padding to clients that request it through the server padding extension.
    bool server_padding_enabled : 1;
 +
-+  // record_size_limit is whether to send record size limit extension.
-+  uint16_t record_size_limit = 0;
-+
-+  // delegated_credentials, if not empty, is the set of signature algorithms
-+  // supported by the client.
-+  Array<uint16_t> delegated_credentials;
 +
 +  // preserve_tls13_cipher_list indicates that the TLS 1.3 cipher list order should
 +  // be preserved, potentially preferring ChaCha20-Poly1305 over AES-GCM ciphers.
@@ -713,16 +612,10 @@ index 0872532e..ca8bc364 100644
  };
  
  // From RFC 8446, used in determining PSK modes.
-@@ -4217,6 +4254,23 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
+@@ -4217,6 +4248,17 @@ class SSLContext : public ssl_ctx_st, public RefCounted<SSLContext> {
    // signal its sessions may be resumed across names in the server certificate.
    bool resumption_across_names_enabled : 1;
  
-+  // record_size_limit is whether to send record size limit extension.
-+  uint16_t record_size_limit = 0;
-+
-+  // delegated_credentials, if not empty, is the set of signature algorithms
-+  // supported by the client.
-+  bssl::Array<uint16_t> delegated_credentials;
 +
 +  // ssl_extension_order, if not empty, will use this actions
 +  // as the order to be used to write the ssl extensions.
@@ -1148,7 +1041,7 @@ index 2f006e98..f2b357c2 100644
  
  static_assert(std::size(kNamedGroups) == kNumNamedGroups,
 diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
-index 78b8778e..f164db7b 100644
+index 8c92f541..1fe07c47 100644
 --- a/ssl/ssl_lib.cc
 +++ b/ssl/ssl_lib.cc
 @@ -374,7 +374,8 @@ bssl::SSLContext::SSLContext(const SSL_METHOD *ssl_method)
@@ -1161,28 +1054,16 @@ index 78b8778e..f164db7b 100644
    CRYPTO_new_ex_data(&ex_data);
  }
  
-@@ -512,7 +513,9 @@ SSL *SSL_new(SSL_CTX *ctx) {
-   ssl->config->disable_second_keyshare = ctx_impl->disable_second_keyshare;
-   ssl->config->compliance_policy = ctx_impl->compliance_policy;
- 
--  if (!ssl->config->tls13_cipher_list.CopyFrom(ctx_impl->tls13_cipher_list)) {
-+  if (!ssl->config->tls13_cipher_list.CopyFrom(ctx_impl->tls13_cipher_list) ||
-+      !ssl->config->delegated_credentials.CopyFrom(
-+          ctx_impl->delegated_credentials)) {
-     return nullptr;
-   }
- 
-@@ -555,6 +558,9 @@ SSL *SSL_new(SSL_CTX *ctx) {
+@@ -555,6 +556,8 @@ SSL *SSL_new(SSL_CTX *ctx) {
        ctx_impl->signed_cert_timestamps_enabled;
    ssl->config->ocsp_stapling_enabled = ctx_impl->ocsp_stapling_enabled;
    ssl->quic_method = ctx_impl->quic_method;
-+  ssl->config->record_size_limit = ctx_impl->record_size_limit;
 +  ssl->config->preserve_tls13_cipher_list =
 +      ctx_impl->preserve_tls13_cipher_list;
  
    if (!ssl->method->ssl_new(ssl.get()) ||
        !ssl->ctx->x509_method->ssl_new(ssl->s3->hs.get())) {
-@@ -578,7 +584,8 @@ SSL_CONFIG::SSL_CONFIG(SSLImpl *ssl_arg)
+@@ -578,7 +581,8 @@ SSL_CONFIG::SSL_CONFIG(SSLImpl *ssl_arg)
        permute_extensions(false),
        disable_second_keyshare(false),
        alps_use_new_codepoint(true),
@@ -1192,7 +1073,7 @@ index 78b8778e..f164db7b 100644
    assert(ssl);
  }
  
-@@ -2258,12 +2265,20 @@ const char *SSL_get_cipher_list(const SSL *ssl, int n) {
+@@ -2258,12 +2262,20 @@ const char *SSL_get_cipher_list(const SSL *ssl, int n) {
  
  int SSL_CTX_set_cipher_list(SSL_CTX *ctx, const char *str) {
    auto *ctx_impl = FromOpaque(ctx);
@@ -1213,21 +1094,11 @@ index 78b8778e..f164db7b 100644
    return ssl_create_cipher_list(&ctx_impl->cipher_list, str, true /* strict */);
  }
  
-@@ -2350,6 +2365,46 @@ void SSL_enable_ocsp_stapling(SSL *ssl) {
+@@ -2350,6 +2362,36 @@ void SSL_enable_ocsp_stapling(SSL *ssl) {
    ssl_impl->config->ocsp_stapling_enabled = true;
  }
  
-+void SSL_set_record_size_limit(SSL *ssl, uint16_t limit) {
-+  auto *ssl_impl = FromOpaque(ssl);
-+  if (!ssl_impl->config) {
-+    return;
-+  }
-+  ssl_impl->config->record_size_limit = limit;
-+}
 +
-+void SSL_CTX_set_record_size_limit(SSL_CTX *ctx, uint16_t limit) {
-+  FromOpaque(ctx)->record_size_limit = limit;
-+}
 +
 +void SSL_CTX_set_preserve_tls13_cipher_list(SSL_CTX *ctx,
 +                                            int preserve_tls13_cipher_list) {
@@ -1260,7 +1131,7 @@ index 78b8778e..f164db7b 100644
  void SSL_get0_signed_cert_timestamp_list(const SSL *ssl, const uint8_t **out,
                                           size_t *out_len) {
    SSLSession *session = ssl_get_session(FromOpaque(ssl));
-@@ -3324,6 +3379,15 @@ void SSL_set_permute_extensions(SSL *ssl, int enabled) {
+@@ -3324,6 +3366,15 @@ void SSL_set_permute_extensions(SSL *ssl, int enabled) {
    ssl_impl->config->permute_extensions = !!enabled;
  }
  
@@ -1277,7 +1148,7 @@ index 78b8778e..f164db7b 100644
    return FromOpaque(ssl)->s3->ticket_age_skew;
  }
 diff --git a/ssl/ssl_privkey.cc b/ssl/ssl_privkey.cc
-index f009ca2d..e76ea728 100644
+index f009ca2d..58da4c65 100644
 --- a/ssl/ssl_privkey.cc
 +++ b/ssl/ssl_privkey.cc
 @@ -573,31 +573,34 @@ int SSL_is_signature_algorithm_rsa_pss(uint16_t sigalg) {
@@ -1338,21 +1209,3 @@ index f009ca2d..e76ea728 100644
  
    // Check for invalid algorithms, and filter out `SSL_SIGN_RSA_PKCS1_MD5_SHA1`.
    Array<uint16_t> filtered;
-@@ -971,3 +974,17 @@ int SSL_set_verify_algorithm_prefs(SSL *ssl, const uint16_t *prefs,
-   return set_sigalg_prefs(&ssl_impl->config->verify_sigalgs,
-                           Span(prefs, num_prefs));
- }
-+
-+int SSL_CTX_set_delegated_credentials(SSL_CTX *ctx, const char *str) {
-+   if (!ctx) {
-+    OPENSSL_PUT_ERROR(SSL, ERR_R_SHOULD_NOT_HAVE_BEEN_CALLED);
-+    return 0;
-+  }
-+
-+  Array<uint16_t> sigalgs;
-+  if (!parse_sigalgs_list(&sigalgs, str)) {
-+    return 0;
-+  }
-+
-+  return set_sigalg_prefs(&FromOpaque(ctx)->delegated_credentials, sigalgs);
-+}

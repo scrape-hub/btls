@@ -577,7 +577,7 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
     println!("cargo:warning=applying patch to boringssl");
     apply_patch(config, "boringssl.patch")?;
 
-    // The patches from here to quic-ech-outer-transport-params.patch are stacked: each applies on
+    // The patches from here to delegated-credential-prefs.patch are stacked: each applies on
     // top of the ones before it, in this order, and several change the same files (ssl.h,
     // extensions.cc, internal.h, ssl_lib.cc, ssl_privkey.cc; their `index` lines chain). When one
     // of them is dropped or the BoringSSL submodule moves, regenerate the ones after it on the new
@@ -597,9 +597,6 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
     println!("cargo:warning=applying ECH GREASE parameters patch to boringssl");
     apply_patch(config, "ech-grease-params.patch")?;
 
-    println!("cargo:warning=applying delegated credential prefs patch to boringssl");
-    apply_patch(config, "delegated-credential-prefs.patch")?;
-
     println!("cargo:warning=applying verify cert store getters patch to boringssl");
     apply_patch(config, "verify-cert-store-getters.patch")?;
 
@@ -608,6 +605,15 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
 
     println!("cargo:warning=applying F5 padding patch to boringssl");
     apply_patch(config, "f5-padding.patch")?;
+
+    println!("cargo:warning=applying record size limit patch to boringssl");
+    apply_patch(config, "record-size-limit.patch")?;
+
+    println!("cargo:warning=applying delegated credentials patch to boringssl");
+    apply_patch(config, "delegated-credentials.patch")?;
+
+    println!("cargo:warning=applying delegated credential prefs patch to boringssl");
+    apply_patch(config, "delegated-credential-prefs.patch")?;
 
     println!("cargo:warning=applying loongarch patch to boringssl");
     apply_patch(config, "boringssl-loongarch.patch")?;

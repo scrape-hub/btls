@@ -664,7 +664,7 @@ async fn chrome_quic_client_hello() {
     crypto.set_configure_connection_callback(|ssl, _, _| {
         // ALPS for h3 with empty client settings.
         ssl.set_alps_use_new_codepoint(true);
-        ssl.add_application_settings(b"h3")?;
+        ssl.add_application_settings(b"h3", None)?;
         ssl.set_enable_ech_grease(true);
         ssl.set_ech_grease_aead(HpkeAead::AES_128_GCM)?;
         ssl.set_client_key_shares(&[KeyShare::X25519_MLKEM768, KeyShare::X25519])?;
@@ -1775,7 +1775,7 @@ async fn alps_in_handshake_data() {
         if alps {
             crypto.set_configure_connection_callback(|ssl, _, _| {
                 ssl.set_alps_use_new_codepoint(true);
-                ssl.add_application_settings(b"h3")?;
+                ssl.add_application_settings(b"h3", None)?;
                 Ok(())
             });
         }
@@ -1826,7 +1826,7 @@ async fn per_connection_config_is_isolated_between_concurrent_connections() {
 
     let with_alps = PerConnectionConfig::new(shared.clone(), |ssl, _, _| {
         ssl.set_alps_use_new_codepoint(true);
-        ssl.add_application_settings(b"h3")?;
+        ssl.add_application_settings(b"h3", None)?;
         Ok(())
     });
     let without_alps = PerConnectionConfig::new(shared.clone(), |_, _, _| Ok(()));

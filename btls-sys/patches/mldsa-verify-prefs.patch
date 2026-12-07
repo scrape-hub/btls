@@ -1,8 +1,8 @@
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 67f06501..bc7555b4 100644
+index 09d82d21..d682a9c1 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -3275,6 +3275,21 @@ OPENSSL_EXPORT int SSL_set_verify_algorithm_prefs(SSL *ssl,
+@@ -3270,6 +3270,21 @@ OPENSSL_EXPORT int SSL_set_verify_algorithm_prefs(SSL *ssl,
                                                    const uint16_t *prefs,
                                                    size_t num_prefs);
  
@@ -25,7 +25,7 @@ index 67f06501..bc7555b4 100644
  // Certificate authorities.
  //
 diff --git a/ssl/ssl_privkey.cc b/ssl/ssl_privkey.cc
-index e76ea728..0f1f8894 100644
+index 58da4c65..6913ad2e 100644
 --- a/ssl/ssl_privkey.cc
 +++ b/ssl/ssl_privkey.cc
 @@ -594,7 +594,8 @@ int SSL_is_signature_algorithm_rsa_pss(uint16_t sigalg) {
@@ -54,10 +54,11 @@ index e76ea728..0f1f8894 100644
        OPENSSL_PUT_ERROR(SSL, SSL_R_INVALID_SIGNATURE_ALGORITHM);
        return false;
      }
-@@ -975,6 +983,25 @@ int SSL_set_verify_algorithm_prefs(SSL *ssl, const uint16_t *prefs,
+@@ -974,3 +982,22 @@ int SSL_set_verify_algorithm_prefs(SSL *ssl, const uint16_t *prefs,
+   return set_sigalg_prefs(&ssl_impl->config->verify_sigalgs,
                            Span(prefs, num_prefs));
  }
- 
++
 +int SSL_CTX_set_advertised_verify_algorithm_prefs(SSL_CTX *ctx,
 +                                                  const uint16_t *prefs,
 +                                                  size_t num_prefs) {
@@ -76,7 +77,3 @@ index e76ea728..0f1f8894 100644
 +  return set_sigalg_prefs(&ssl_impl->config->verify_sigalgs,
 +                          Span(prefs, num_prefs), /*allow_unknown=*/true);
 +}
-+
- int SSL_CTX_set_delegated_credentials(SSL_CTX *ctx, const char *str) {
-    if (!ctx) {
-     OPENSSL_PUT_ERROR(SSL, ERR_R_SHOULD_NOT_HAVE_BEEN_CALLED);

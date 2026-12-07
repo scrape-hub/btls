@@ -14,10 +14,10 @@ index 896337f8..06ff9c2e 100644
    return ctx->ctx;
  }
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index 0d2c732a..f02ad72a 100644
+index 8c2b22d6..780e41e9 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -3204,6 +3204,11 @@ OPENSSL_EXPORT void SSL_CTX_set_cert_verify_callback(
+@@ -3191,6 +3191,11 @@ OPENSSL_EXPORT void SSL_CTX_set_cert_verify_callback(
      SSL_CTX *ctx, int (*callback)(X509_STORE_CTX *store_ctx, void *arg),
      void *arg);
  
@@ -29,7 +29,7 @@ index 0d2c732a..f02ad72a 100644
  // SSL_enable_signed_cert_timestamps causes `ssl` (which must be the client end
  // of a connection) to request SCTs from the server. See
  // https://tools.ietf.org/html/rfc6962.
-@@ -3255,6 +3260,27 @@ OPENSSL_EXPORT int SSL_set0_verify_cert_store(SSL *ssl, X509_STORE *store);
+@@ -3242,6 +3247,27 @@ OPENSSL_EXPORT int SSL_set0_verify_cert_store(SSL *ssl, X509_STORE *store);
  // reference to `store` will be taken.
  OPENSSL_EXPORT int SSL_set1_verify_cert_store(SSL *ssl, X509_STORE *store);
  
@@ -58,10 +58,10 @@ index 0d2c732a..f02ad72a 100644
  // preference list when verifying signatures from the peer's long-term key in
  // TLS 1.2 and up. It returns one on zero on error. `prefs` should not include
 diff --git a/include/openssl/x509.h b/include/openssl/x509.h
-index cc2459a0..f9c8b4bf 100644
+index 4a82494e..27ab44e3 100644
 --- a/include/openssl/x509.h
 +++ b/include/openssl/x509.h
-@@ -5216,6 +5216,11 @@ OPENSSL_EXPORT void X509_STORE_CTX_set_verify_cb(
+@@ -5234,6 +5234,11 @@ OPENSSL_EXPORT void X509_STORE_CTX_set_verify_cb(
  OPENSSL_EXPORT void X509_STORE_set_verify_cb(
      X509_STORE *store, X509_STORE_CTX_verify_cb verify_cb);
  

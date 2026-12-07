@@ -1,8 +1,8 @@
 diff --git a/include/openssl/ssl.h b/include/openssl/ssl.h
-index f02ad72a..89c56398 100644
+index 780e41e9..dfd0de60 100644
 --- a/include/openssl/ssl.h
 +++ b/include/openssl/ssl.h
-@@ -4602,6 +4602,25 @@ OPENSSL_EXPORT int SSL_set_quic_transport_params(SSL *ssl,
+@@ -4589,6 +4589,25 @@ OPENSSL_EXPORT int SSL_set_quic_transport_params(SSL *ssl,
  OPENSSL_EXPORT void SSL_get_peer_quic_transport_params(
      const SSL *ssl, const uint8_t **out_params, size_t *out_params_len);
  
@@ -29,10 +29,10 @@ index f02ad72a..89c56398 100644
  // extension codepoint 0xffa5 as opposed to the official value 57. Call with
  // `use_legacy` set to 1 to use 0xffa5 and call with 0 to use 57. By default,
 diff --git a/ssl/extensions.cc b/ssl/extensions.cc
-index d09ae931..fc554522 100644
+index 23cecff7..d04372ff 100644
 --- a/ssl/extensions.cc
 +++ b/ssl/extensions.cc
-@@ -3164,6 +3164,40 @@ static bool ext_quic_transport_params_add_clienthello_impl(
+@@ -3156,6 +3156,40 @@ static bool ext_quic_transport_params_add_clienthello_impl(
  static bool ext_quic_transport_params_add_clienthello(
      const SSL_HANDSHAKE *hs, CBB *out, CBB *out_compressible,
      ssl_client_hello_type_t type) {
@@ -74,7 +74,7 @@ index d09ae931..fc554522 100644
        hs, out_compressible, /*use_legacy_codepoint=*/false);
  }
 diff --git a/ssl/internal.h b/ssl/internal.h
-index 8e445cb9..e6c9ef42 100644
+index 8c544ceb..df962d9e 100644
 --- a/ssl/internal.h
 +++ b/ssl/internal.h
 @@ -3527,6 +3527,11 @@ struct SSL_CONFIG {
@@ -90,10 +90,10 @@ index 8e445cb9..e6c9ef42 100644
    Array<uint8_t> quic_early_data_context;
  
 diff --git a/ssl/ssl_lib.cc b/ssl/ssl_lib.cc
-index 06464767..b31e6e8b 100644
+index d8e313c7..6e00b99b 100644
 --- a/ssl/ssl_lib.cc
 +++ b/ssl/ssl_lib.cc
-@@ -1119,6 +1119,14 @@ int SSL_set_quic_transport_params(SSL *ssl, const uint8_t *params,
+@@ -1116,6 +1116,14 @@ int SSL_set_quic_transport_params(SSL *ssl, const uint8_t *params,
                                   Span(params, params_len));
  }
  
