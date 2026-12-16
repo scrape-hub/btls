@@ -10,10 +10,14 @@ use std::process::{Command, Output};
 use std::sync::OnceLock;
 
 use crate::config::Config;
-use crate::prefix::{prefix_symbols, PrefixCallback};
+#[cfg(feature = "prefix-symbols")]
+use crate::prefix::prefix_symbols;
+#[cfg(feature = "bindgen")]
+use crate::prefix::PrefixCallback;
 
 mod config;
 mod patch;
+#[cfg(feature = "bindgen")]
 mod prefix;
 
 fn should_use_cmake_cross_compilation(config: &Config) -> bool {
@@ -99,6 +103,7 @@ fn cmake_params_apple(config: &Config) -> &'static [(&'static str, &'static str)
     &[]
 }
 
+#[cfg(feature = "bindgen")]
 fn get_apple_sdk_name(config: &Config) -> &'static str {
     for (name, value) in cmake_params_apple(config) {
         if *name == "CMAKE_OSX_SYSROOT" {
@@ -145,7 +150,7 @@ fn get_boringssl_source_path(config: &Config) -> &Path {
         }
 
         let _ = fs::remove_dir_all(&src_path);
-        fs_extra::dir::copy(submodule_path, &config.out_dir, &Default::default())
+        copy_boringssl_sources(&submodule_path, &src_path)
             .inspect_err(|_| {
                 let _ = fs::remove_dir_all(&config.out_dir);
             })
@@ -159,6 +164,53 @@ fn get_boringssl_source_path(config: &Config) -> &Path {
 
         src_path
     })
+}
+
+/// Whether a file of the BoringSSL tree is needed to build it and to apply the patches; the rest
+/// (test vectors, fuzz corpora, Wycheproof) is about 140 MB that is not copied.
+fn is_build_source(rel: &str) -> bool {
+    let name = rel.rsplit('/').next().unwrap_or(rel);
+    if rel.starts_with("third_party/googletest/") || rel.starts_with("third_party/wycheproof") {
+        return false;
+    }
+    if matches!(
+        rel,
+        "build.json" | "LICENSE" | "crypto/obj/obj_mac.num" | "crypto/obj/objects.txt" | "util/go_tests.txt"
+    ) || rel.starts_with("gen/")
+        || (rel.starts_with("crypto/err/") && name.ends_with(".errordata"))
+    {
+        return true;
+    }
+    matches!(name, "go.mod" | "go.sum" | "CMakeLists.txt")
+        || matches!(
+            name.rsplit_once('.').map(|(_, ext)| ext),
+            Some("c" | "h" | "S" | "inc" | "asm" | "pl" | "go" | "cmake" | "bzl" | "cc")
+        )
+}
+
+fn copy_boringssl_sources(from: &Path, to: &Path) -> io::Result<()> {
+    fn walk(root: &Path, dir: &Path, to: &Path) -> io::Result<()> {
+        for entry in fs::read_dir(dir)? {
+            let entry = entry?;
+            let path = entry.path();
+            let rel = path
+                .strip_prefix(root)
+                .unwrap()
+                .to_string_lossy()
+                .replace('\\', "/");
+            if entry.file_type()?.is_dir() {
+                if rel != ".git" {
+                    walk(root, &path, to)?;
+                }
+            } else if is_build_source(&rel) {
+                let dest = to.join(&rel);
+                fs::create_dir_all(dest.parent().unwrap())?;
+                fs::copy(&path, &dest)?;
+            }
+        }
+        Ok(())
+    }
+    walk(from, from, to)
 }
 
 /// Returns the platform-specific output path for lib.
@@ -474,6 +526,7 @@ fn get_boringssl_cmake_config(config: &Config) -> cmake::Config {
     boringssl_cmake
 }
 
+#[cfg(feature = "bindgen")]
 fn pick_best_android_ndk_toolchain(toolchains_dir: &Path) -> std::io::Result<OsString> {
     let toolchains = std::fs::read_dir(toolchains_dir)?.collect::<Result<Vec<_>, _>>()?;
     // First look for one of the toolchains that Google has documented.
@@ -501,6 +554,7 @@ fn pick_best_android_ndk_toolchain(toolchains_dir: &Path) -> std::io::Result<OsS
     ))
 }
 
+#[cfg(feature = "bindgen")]
 fn get_extra_clang_args_for_bindgen(config: &Config) -> Vec<String> {
     let mut params = Vec::new();
 
@@ -696,8 +750,8 @@ fn build_boringssl_or_get_prebuilt(config: &Config) -> &Path {
             cfg.define("CMAKE_POSITION_INDEPENDENT_CODE", "ON");
         }
 
-        cfg.build_target("ssl").build();
-        let path = cfg.build_target("crypto").build();
+        // `ssl` links `crypto`, so one build of it makes both libraries.
+        let path = cfg.build_target("ssl").build();
         let build_dir = path.join("build");
         if build_dir.exists() {
             build_dir
@@ -729,6 +783,7 @@ fn main() {
         emit_link_directives(&config);
     }
 
+    #[cfg(feature = "prefix-symbols")]
     if config.features.prefix_symbols {
         match config.target_os.as_str() {
             "macos" | "ios" | "windows" => {
@@ -819,6 +874,23 @@ fn prebuilt_bindings(config: &Config) -> Option<PathBuf> {
     path.is_file().then_some(path)
 }
 
+#[cfg(not(feature = "bindgen"))]
+fn generate_bindings(config: &Config) {
+    match prebuilt_bindings(config) {
+        Some(prebuilt) => {
+            println!("cargo:rerun-if-changed={}", prebuilt.display());
+            fs::copy(&prebuilt, config.out_dir.join("bindings.rs"))
+                .expect("Couldn't copy the prebuilt bindings!");
+        }
+        None => panic!(
+            "btls-sys has no prebuilt bindings for target `{}` with these settings; \
+             enable the `bindgen` feature to generate them",
+            config.target
+        ),
+    }
+}
+
+#[cfg(feature = "bindgen")]
 fn generate_bindings(config: &Config) {
     if let Some(prebuilt) = prebuilt_bindings(config) {
         println!("cargo:rerun-if-changed={}", prebuilt.display());
@@ -955,6 +1027,7 @@ fn generate_bindings(config: &Config) {
 }
 
 /// err.h has anonymous `enum { ERR_LIB_NONE = 1 }`, which makes a dodgy `_bindgen_ty_1` name
+#[cfg(feature = "bindgen")]
 fn ensure_err_lib_enum_is_named(source_code: &mut Vec<u8>) {
     let src = String::from_utf8_lossy(source_code);
     let enum_type = src

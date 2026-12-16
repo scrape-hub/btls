@@ -55,7 +55,11 @@ rustdoc-args = ["--cfg", "docsrs"]
 # See
 # https://boringssl.googlesource.com/boringssl/+/master/crypto/fipsmodule/FIPS.md
 # for instructions and more details on the boringssl FIPS flag.
-fips = []
+fips = ["bindgen"]
+
+# Generates the Rust bindings with bindgen (needs libclang) instead of using the prebuilt
+# `bindings/<target>.rs`; implied by every feature that changes the headers.
+bindgen = ["dep:bindgen"]
 
 # Require mlkem.h
 mlkem = []
@@ -66,16 +70,15 @@ mlkem = []
 # (`deps/boringssl`). Alternatively, a version of boringSSL that implements the
 # same feature set can be provided by setting
 # `BORING_BSSL{,_FIPS}_SOURCE_PATH`.
-underscore-wildcards = []
+underscore-wildcards = ["bindgen"]
 
 # Add a prefix to all symbols in libcrypto and libssl to prevent conflicts
 # with OpenSSL versions that might be linked in the same process.
-prefix-symbols = []
+prefix-symbols = ["bindgen"]
 
 [build-dependencies]
-bindgen = { workspace = true }
+bindgen = { workspace = true, optional = true }
 cmake = { workspace = true }
-fs_extra = { workspace = true }
 fslock = { workspace = true }
 
 [lints.rust]
