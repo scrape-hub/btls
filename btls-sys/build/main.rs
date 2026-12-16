@@ -1,6 +1,7 @@
 use core::panic;
 use fslock::LockFile;
 use std::env;
+#[cfg(feature = "bindgen")]
 use std::ffi::OsString;
 use std::fs;
 use std::io;
@@ -836,6 +837,7 @@ fn emit_link_directives(config: &Config) {
     }
 }
 
+#[cfg(feature = "bindgen")]
 fn check_include_path(path: PathBuf) -> Result<PathBuf, String> {
     if path.join("openssl").join("x509v3.h").exists() {
         Ok(path)
