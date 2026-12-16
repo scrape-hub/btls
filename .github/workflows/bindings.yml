@@ -60,7 +60,7 @@ jobs:
           DOCS_RS: 1
         run: |
           rustup target add ${{ matrix.target }}
-          BTLS_WRITE_BINDINGS="$PWD/btls-sys/bindings" cargo check -p btls-sys --target ${{ matrix.target }}
+          BTLS_WRITE_BINDINGS="$PWD/btls-sys/bindings" cargo check -p btls-sys --features bindgen --target ${{ matrix.target }}
 
       # JavaScript actions do not run in Alpine containers, so only this step runs in one. A build
       # script linked statically (musl's default) cannot load libclang.
@@ -70,7 +70,7 @@ jobs:
           docker run --rm -v "$PWD":/io -w /io rust:1-alpine sh -euc '
             apk add -q clang-dev musl-dev
             RUSTFLAGS="-C target-feature=-crt-static" DOCS_RS=1 BTLS_WRITE_BINDINGS=/io/btls-sys/bindings \
-              cargo check -p btls-sys
+              cargo check -p btls-sys --features bindgen
           '
 
       - uses: actions/upload-artifact@v7

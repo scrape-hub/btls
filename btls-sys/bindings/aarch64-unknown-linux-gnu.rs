@@ -152,7 +152,7 @@ impl<T: Copy + Default, const N: usize> Default for __BindgenOpaqueArray<T, N> {
 }
 pub const OPENSSL_VERSION_NUMBER: i32 = 269488255;
 pub const SSLEAY_VERSION_NUMBER: i32 = 269488255;
-pub const BORINGSSL_API_VERSION: i32 = 44;
+pub const BORINGSSL_API_VERSION: i32 = 45;
 pub const AES_ENCRYPT: i32 = 1;
 pub const AES_DECRYPT: i32 = 0;
 pub const AES_MAXNR: i32 = 14;
@@ -3184,10 +3184,14 @@ pub const NID_rdna_trustAnchorID: i32 = 977;
 pub const SN_pe_mtcCertificationAuthority_SHA256: &[u8; 36] =
     b"pe-mtcCertificationAuthority-SHA256\0";
 pub const NID_pe_mtcCertificationAuthority_SHA256: i32 = 978;
+pub const SN_alg_unsigned: &[u8; 13] = b"alg-unsigned\0";
+pub const NID_alg_unsigned: i32 = 979;
+pub const SN_rdna_unsigned: &[u8; 14] = b"rdna-unsigned\0";
+pub const NID_rdna_unsigned: i32 = 980;
 pub const SN_ffdhe2048: &[u8; 10] = b"ffdhe2048\0";
-pub const NID_ffdhe2048: i32 = 972;
+pub const NID_ffdhe2048: i32 = 981;
 pub const SN_ffdhe3072: &[u8; 10] = b"ffdhe3072\0";
-pub const NID_ffdhe3072: i32 = 973;
+pub const NID_ffdhe3072: i32 = 982;
 pub const EVP_PKEY_NONE: i32 = 0;
 pub const EVP_PKEY_RSA: i32 = 6;
 pub const EVP_PKEY_RSA_PSS: i32 = 912;
@@ -3203,6 +3207,9 @@ pub const EVP_PKEY_ML_DSA_87: i32 = 969;
 pub const EVP_PKEY_ML_KEM_768: i32 = 970;
 pub const EVP_PKEY_ML_KEM_1024: i32 = 966;
 pub const EVP_PKEY_XWING: i32 = 972;
+pub const EVP_PKEY_SLH_DSA_SHA2_128S: i32 = 973;
+pub const EVP_PKEY_SLH_DSA_SHAKE_256F: i32 = 974;
+pub const EVP_PKEY_SLH_DSA_SHA2_128S_WITH_SHA256: i32 = 975;
 pub const EVP_PKEY_RSA2: i32 = 19;
 pub const EVP_PKEY_X448: i32 = 961;
 pub const EVP_PKEY_ED448: i32 = 960;
@@ -3507,7 +3514,6 @@ pub const X509_V_FLAG_USE_CHECK_TIME: i32 = 2;
 pub const X509_V_FLAG_CRL_CHECK: i32 = 4;
 pub const X509_V_FLAG_CRL_CHECK_ALL: i32 = 8;
 pub const X509_V_FLAG_IGNORE_CRITICAL: i32 = 16;
-pub const X509_V_FLAG_X509_STRICT: i32 = 0;
 pub const X509_V_FLAG_ALLOW_PROXY_CERTS: i32 = 64;
 pub const X509_V_FLAG_POLICY_CHECK: i32 = 128;
 pub const X509_V_FLAG_EXPLICIT_POLICY: i32 = 256;
@@ -3516,13 +3522,15 @@ pub const X509_V_FLAG_INHIBIT_MAP: i32 = 1024;
 pub const X509_V_FLAG_NOTIFY_POLICY: i32 = 2048;
 pub const X509_V_FLAG_EXTENDED_CRL_SUPPORT: i32 = 4096;
 pub const X509_V_FLAG_USE_DELTAS: i32 = 8192;
+pub const X509_V_FLAG_PARTIAL_CHAIN: i32 = 524288;
+pub const X509_V_FLAG_NO_CHECK_TIME: i32 = 2097152;
+pub const X509_V_FLAG_USE_MTC_DRAFT_PLANTS_07: i32 = 4194304;
+pub const X509_V_FLAG_ALLOW_TIMEZONE_OFFSET: i32 = 16777216;
+pub const X509_V_FLAG_ALLOW_SHA1: i32 = 33554432;
+pub const X509_V_FLAG_X509_STRICT: i32 = 0;
 pub const X509_V_FLAG_CHECK_SS_SIGNATURE: i32 = 0;
 pub const X509_V_FLAG_TRUSTED_FIRST: i32 = 0;
-pub const X509_V_FLAG_PARTIAL_CHAIN: i32 = 524288;
 pub const X509_V_FLAG_NO_ALT_CHAINS: i32 = 0;
-pub const X509_V_FLAG_NO_CHECK_TIME: i32 = 2097152;
-pub const X509_V_FLAG_ALLOW_TIMEZONE_OFFSET: i32 = 16777216;
-pub const X509_V_FLAG_USE_MTC_DRAFT_PLANTS_07: i32 = 4194304;
 pub const X509_CHECK_FLAG_NO_WILDCARDS: i32 = 2;
 pub const X509_CHECK_FLAG_NEVER_CHECK_SUBJECT: i32 = 32;
 pub const X509_PURPOSE_SSL_CLIENT: i32 = 1;
@@ -7255,6 +7263,13 @@ extern "C" {
     pub fn ASN1_STRING_cmp(a: *const ASN1_STRING, b: *const ASN1_STRING) -> ::std::os::raw::c_int;
 }
 extern "C" {
+    pub fn ASN1_STRING_set1_data(
+        str_: *mut ASN1_STRING,
+        data: *const u8,
+        len: usize,
+    ) -> ::std::os::raw::c_int;
+}
+extern "C" {
     pub fn ASN1_STRING_set(
         str_: *mut ASN1_STRING,
         data: *const ::std::os::raw::c_void,
@@ -8552,197 +8567,6 @@ extern "C" {
     ) -> ::std::os::raw::c_int;
 }
 extern "C" {
-    pub fn SHA224_Init(sha: *mut SHA256_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA224_Update(
-        sha: *mut SHA256_CTX,
-        data: *const ::std::os::raw::c_void,
-        len: usize,
-    ) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA224_Final(out: *mut u8, sha: *mut SHA256_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA224(data: *const u8, len: usize, out: *mut u8) -> *mut u8;
-}
-extern "C" {
-    pub fn SHA256_Init(sha: *mut SHA256_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA256_Update(
-        sha: *mut SHA256_CTX,
-        data: *const ::std::os::raw::c_void,
-        len: usize,
-    ) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA256_Final(out: *mut u8, sha: *mut SHA256_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA256(data: *const u8, len: usize, out: *mut u8) -> *mut u8;
-}
-extern "C" {
-    pub fn SHA256_Transform(sha: *mut SHA256_CTX, block: *const u8);
-}
-extern "C" {
-    pub fn SHA256_TransformBlocks(state: *mut u32, data: *const u8, num_blocks: usize);
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct sha256_state_st {
-    pub h: [u32; 8usize],
-    pub Nl: u32,
-    pub Nh: u32,
-    pub data: [u8; 64usize],
-    pub num: ::std::os::raw::c_uint,
-    pub md_len: ::std::os::raw::c_uint,
-}
-impl Default for sha256_state_st {
-    fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
-        unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
-            s.assume_init()
-        }
-    }
-}
-extern "C" {
-    pub fn SHA384_Init(sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA384_Update(
-        sha: *mut SHA512_CTX,
-        data: *const ::std::os::raw::c_void,
-        len: usize,
-    ) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA384_Final(out: *mut u8, sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA384(data: *const u8, len: usize, out: *mut u8) -> *mut u8;
-}
-extern "C" {
-    pub fn SHA512_Init(sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA512_Update(
-        sha: *mut SHA512_CTX,
-        data: *const ::std::os::raw::c_void,
-        len: usize,
-    ) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA512_Final(out: *mut u8, sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA512(data: *const u8, len: usize, out: *mut u8) -> *mut u8;
-}
-extern "C" {
-    pub fn SHA512_Transform(sha: *mut SHA512_CTX, block: *const u8);
-}
-#[repr(C)]
-#[derive(Debug, Copy, Clone)]
-pub struct sha512_state_st {
-    pub h: [u64; 8usize],
-    pub num: u16,
-    pub md_len: u16,
-    pub bytes_so_far_high: u32,
-    pub bytes_so_far_low: u64,
-    pub p: [u8; 128usize],
-}
-impl Default for sha512_state_st {
-    fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
-        unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
-            s.assume_init()
-        }
-    }
-}
-extern "C" {
-    pub fn SHA512_256_Init(sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA512_256_Update(
-        sha: *mut SHA512_CTX,
-        data: *const ::std::os::raw::c_void,
-        len: usize,
-    ) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA512_256_Final(out: *mut u8, sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA512_256(data: *const u8, len: usize, out: *mut u8) -> *mut u8;
-}
-extern "C" {
-    pub fn SHA1_Init(sha: *mut SHA_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA1_Update(
-        sha: *mut SHA_CTX,
-        data: *const ::std::os::raw::c_void,
-        len: usize,
-    ) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA1_Final(out: *mut u8, sha: *mut SHA_CTX) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SHA1(data: *const u8, len: usize, out: *mut u8) -> *mut u8;
-}
-extern "C" {
-    pub fn SHA1_Transform(sha: *mut SHA_CTX, block: *const u8);
-}
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub struct sha_state_st {
-    pub __bindgen_anon_1: sha_state_st__bindgen_ty_1,
-    pub Nl: u32,
-    pub Nh: u32,
-    pub data: [u8; 64usize],
-    pub num: ::std::os::raw::c_uint,
-}
-#[repr(C)]
-#[derive(Copy, Clone)]
-pub union sha_state_st__bindgen_ty_1 {
-    pub h: [u32; 5usize],
-    pub __bindgen_anon_1: sha_state_st__bindgen_ty_1__bindgen_ty_1,
-}
-#[repr(C)]
-#[derive(Debug, Default, Copy, Clone)]
-pub struct sha_state_st__bindgen_ty_1__bindgen_ty_1 {
-    pub h0: u32,
-    pub h1: u32,
-    pub h2: u32,
-    pub h3: u32,
-    pub h4: u32,
-}
-impl Default for sha_state_st__bindgen_ty_1 {
-    fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
-        unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
-            s.assume_init()
-        }
-    }
-}
-impl Default for sha_state_st {
-    fn default() -> Self {
-        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
-        unsafe {
-            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
-            s.assume_init()
-        }
-    }
-}
-extern "C" {
-    pub fn CRYPTO_fips_186_2_prf(out: *mut u8, out_len: usize, xkey: *const u8);
-}
-extern "C" {
     pub fn OPENSSL_malloc(size: usize) -> *mut ::std::os::raw::c_void;
 }
 extern "C" {
@@ -8911,6 +8735,179 @@ extern "C" {
 }
 extern "C" {
     pub fn OPENSSL_secure_clear_free(ptr: *mut ::std::os::raw::c_void, len: usize);
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct sha256_state_st {
+    pub h: [u32; 8usize],
+    pub Nl: u32,
+    pub Nh: u32,
+    pub data: [u8; 64usize],
+    pub num: ::std::os::raw::c_uint,
+    pub md_len: ::std::os::raw::c_uint,
+}
+impl Default for sha256_state_st {
+    fn default() -> Self {
+        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        unsafe {
+            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            s.assume_init()
+        }
+    }
+}
+extern "C" {
+    pub fn SHA224_Init(sha: *mut SHA256_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA224_Update(
+        sha: *mut SHA256_CTX,
+        data: *const ::std::os::raw::c_void,
+        len: usize,
+    ) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA224_Final(out: *mut u8, sha: *mut SHA256_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA256_Init(sha: *mut SHA256_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA256_Update(
+        sha: *mut SHA256_CTX,
+        data: *const ::std::os::raw::c_void,
+        len: usize,
+    ) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA256_Final(out: *mut u8, sha: *mut SHA256_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA256_Transform(sha: *mut SHA256_CTX, block: *const u8);
+}
+extern "C" {
+    pub fn SHA256_TransformBlocks(state: *mut u32, data: *const u8, num_blocks: usize);
+}
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct sha512_state_st {
+    pub h: [u64; 8usize],
+    pub num: u16,
+    pub md_len: u16,
+    pub bytes_so_far_high: u32,
+    pub bytes_so_far_low: u64,
+    pub p: [u8; 128usize],
+}
+impl Default for sha512_state_st {
+    fn default() -> Self {
+        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        unsafe {
+            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            s.assume_init()
+        }
+    }
+}
+extern "C" {
+    pub fn SHA384_Init(sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA384_Update(
+        sha: *mut SHA512_CTX,
+        data: *const ::std::os::raw::c_void,
+        len: usize,
+    ) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA384_Final(out: *mut u8, sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA512_Init(sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA512_Update(
+        sha: *mut SHA512_CTX,
+        data: *const ::std::os::raw::c_void,
+        len: usize,
+    ) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA512_Final(out: *mut u8, sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA512_Transform(sha: *mut SHA512_CTX, block: *const u8);
+}
+extern "C" {
+    pub fn SHA512_256_Init(sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA512_256_Update(
+        sha: *mut SHA512_CTX,
+        data: *const ::std::os::raw::c_void,
+        len: usize,
+    ) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA512_256_Final(out: *mut u8, sha: *mut SHA512_CTX) -> ::std::os::raw::c_int;
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub struct sha_state_st {
+    pub __bindgen_anon_1: sha_state_st__bindgen_ty_1,
+    pub Nl: u32,
+    pub Nh: u32,
+    pub data: [u8; 64usize],
+    pub num: ::std::os::raw::c_uint,
+}
+#[repr(C)]
+#[derive(Copy, Clone)]
+pub union sha_state_st__bindgen_ty_1 {
+    pub h: [u32; 5usize],
+    pub __bindgen_anon_1: sha_state_st__bindgen_ty_1__bindgen_ty_1,
+}
+#[repr(C)]
+#[derive(Debug, Default, Copy, Clone)]
+pub struct sha_state_st__bindgen_ty_1__bindgen_ty_1 {
+    pub h0: u32,
+    pub h1: u32,
+    pub h2: u32,
+    pub h3: u32,
+    pub h4: u32,
+}
+impl Default for sha_state_st__bindgen_ty_1 {
+    fn default() -> Self {
+        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        unsafe {
+            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            s.assume_init()
+        }
+    }
+}
+impl Default for sha_state_st {
+    fn default() -> Self {
+        let mut s = ::std::mem::MaybeUninit::<Self>::uninit();
+        unsafe {
+            ::std::ptr::write_bytes(s.as_mut_ptr(), 0, 1);
+            s.assume_init()
+        }
+    }
+}
+extern "C" {
+    pub fn SHA1_Init(sha: *mut SHA_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA1_Update(
+        sha: *mut SHA_CTX,
+        data: *const ::std::os::raw::c_void,
+        len: usize,
+    ) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA1_Final(out: *mut u8, sha: *mut SHA_CTX) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn SHA1_Transform(sha: *mut SHA_CTX, block: *const u8);
+}
+extern "C" {
+    pub fn CRYPTO_fips_186_2_prf(out: *mut u8, out_len: usize, xkey: *const u8);
 }
 extern "C" {
     pub fn CRYPTO_num_locks() -> ::std::os::raw::c_int;
@@ -10304,8 +10301,6 @@ impl Default for evp_hpke_ctx_st {
 #[derive(Debug, Copy, Clone)]
 pub struct evp_hpke_key_st {
     pub kem: *const EVP_HPKE_KEM,
-    pub private_key: [u8; 64usize],
-    pub public_key: [u8; 1568usize],
     pub pkey: *mut EVP_PKEY,
 }
 impl Default for evp_hpke_key_st {
@@ -12249,6 +12244,15 @@ extern "C" {
     pub fn EVP_pkey_ml_dsa_87() -> *const EVP_PKEY_ALG;
 }
 extern "C" {
+    pub fn EVP_pkey_slh_dsa_sha2_128s() -> *const EVP_PKEY_ALG;
+}
+extern "C" {
+    pub fn EVP_pkey_slh_dsa_sha2_128s_with_sha256() -> *const EVP_PKEY_ALG;
+}
+extern "C" {
+    pub fn EVP_pkey_slh_dsa_shake_256f() -> *const EVP_PKEY_ALG;
+}
+extern "C" {
     pub fn EVP_pkey_ml_kem_768() -> *const EVP_PKEY_ALG;
 }
 extern "C" {
@@ -12877,6 +12881,13 @@ extern "C" {
     ) -> ::std::os::raw::c_int;
 }
 extern "C" {
+    pub fn EVP_marshal_public_key_with_ec_point_format(
+        cbb: *mut CBB,
+        key: *const EVP_PKEY,
+        format: point_conversion_form_t,
+    ) -> ::std::os::raw::c_int;
+}
+extern "C" {
     pub fn EVP_PKEY_CTX_set_dh_pad(
         ctx: *mut EVP_PKEY_CTX,
         pad: ::std::os::raw::c_int,
@@ -13382,6 +13393,9 @@ extern "C" {
 }
 extern "C" {
     pub fn CBS_is_unsigned_asn1_integer(cbs: *const CBS) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn CBS_is_valid_asn1_set_of(cbs: *const CBS) -> ::std::os::raw::c_int;
 }
 extern "C" {
     pub fn CBS_is_valid_asn1_oid(cbs: *const CBS) -> ::std::os::raw::c_int;
@@ -14960,6 +14974,9 @@ extern "C" {
         pkey: *const EVP_PKEY,
         md: *const EVP_MD,
     ) -> ::std::os::raw::c_int;
+}
+extern "C" {
+    pub fn X509_set_unsigned(x509: *mut X509) -> ::std::os::raw::c_int;
 }
 extern "C" {
     pub fn X509_sign_ctx(x509: *mut X509, ctx: *mut EVP_MD_CTX) -> ::std::os::raw::c_int;
@@ -21683,7 +21700,7 @@ extern "C" {
     ) -> ::std::os::raw::c_int;
 }
 extern "C" {
-    pub fn SSL_set_SSL_CTX(ssl: *mut SSL, ctx: *mut SSL_CTX) -> *mut SSL_CTX;
+    pub fn SSL_set_SSL_CTX(ssl: *mut SSL, ctx: *const SSL_CTX) -> *mut SSL_CTX;
 }
 extern "C" {
     pub fn SSL_CTX_set_alpn_protos(
@@ -22263,6 +22280,9 @@ extern "C" {
     pub fn SSL_set_ech_grease_payload_len(ssl: *mut SSL, len: u16);
 }
 extern "C" {
+    pub fn SSL_set_ech_grease_random_enc(ssl: *mut SSL, enable: ::std::os::raw::c_int);
+}
+extern "C" {
     pub fn SSL_set_reject_unusable_ech_config(ssl: *mut SSL, enable: ::std::os::raw::c_int);
 }
 extern "C" {
@@ -22756,6 +22776,9 @@ extern "C" {
     pub fn SSL_get_peer_signature_algorithm(ssl: *const SSL) -> u16;
 }
 extern "C" {
+    pub fn SSL_used_delegated_credential(ssl: *const SSL) -> ::std::os::raw::c_int;
+}
+extern "C" {
     pub fn SSL_get_client_random(ssl: *const SSL, out: *mut u8, max_out: usize) -> usize;
 }
 extern "C" {
@@ -22796,6 +22819,12 @@ extern "C" {
     ) -> ::std::os::raw::c_int;
 }
 extern "C" {
+    pub fn SSL_set_record_size_limit(ssl: *mut SSL, limit: u16);
+}
+extern "C" {
+    pub fn SSL_CTX_set_record_size_limit(ctx: *mut SSL_CTX, limit: u16);
+}
+extern "C" {
     pub fn SSL_CTX_set_tls13_legacy_extensions(ctx: *mut SSL_CTX, enabled: ::std::os::raw::c_int);
 }
 extern "C" {
@@ -22804,12 +22833,6 @@ extern "C" {
         ids: *const u16,
         num_ids: usize,
     ) -> ::std::os::raw::c_int;
-}
-extern "C" {
-    pub fn SSL_set_record_size_limit(ssl: *mut SSL, limit: u16);
-}
-extern "C" {
-    pub fn SSL_CTX_set_record_size_limit(ctx: *mut SSL_CTX, limit: u16);
 }
 extern "C" {
     pub fn SSL_CTX_set_preserve_tls13_cipher_list(
