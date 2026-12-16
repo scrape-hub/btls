@@ -17265,6 +17265,19 @@ extern "C" {
     ) -> *mut X509_LOOKUP;
 }
 extern "C" {
+    pub fn X509_STORE_set_subject_lookup(
+        store: *mut X509_STORE,
+        callback: ::std::option::Option<
+            unsafe extern "C" fn(
+                name: *const X509_NAME,
+                arg: *mut ::std::os::raw::c_void,
+            ) -> *mut stack_st_X509,
+        >,
+        arg: *mut ::std::os::raw::c_void,
+        free_arg: ::std::option::Option<unsafe extern "C" fn(arg: *mut ::std::os::raw::c_void)>,
+    ) -> ::std::os::raw::c_int;
+}
+extern "C" {
     pub fn X509_LOOKUP_hash_dir() -> *const X509_LOOKUP_METHOD;
 }
 extern "C" {

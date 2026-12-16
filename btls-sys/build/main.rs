@@ -176,7 +176,11 @@ fn is_build_source(rel: &str) -> bool {
     }
     if matches!(
         rel,
-        "build.json" | "LICENSE" | "crypto/obj/obj_mac.num" | "crypto/obj/objects.txt" | "util/go_tests.txt"
+        "build.json"
+            | "LICENSE"
+            | "crypto/obj/obj_mac.num"
+            | "crypto/obj/objects.txt"
+            | "util/go_tests.txt"
     ) || rel.starts_with("gen/")
         || (rel.starts_with("crypto/err/") && name.ends_with(".errordata"))
     {
@@ -672,6 +676,9 @@ fn ensure_patches_applied(config: &Config) -> io::Result<()> {
 
     println!("cargo:warning=applying loongarch patch to boringssl");
     apply_patch(config, "boringssl-loongarch.patch")?;
+
+    println!("cargo:warning=applying store subject lookup patch to boringssl");
+    apply_patch(config, "store-subject-lookup.patch")?;
 
     if config.features.underscore_wildcards {
         println!("cargo:warning=applying underscore wildcards patch to boringssl");

@@ -42,13 +42,16 @@
 
 use crate::error::ErrorStack;
 use crate::ffi;
+use crate::stack::Stack;
 use crate::stack::StackRef;
 use crate::x509::verify::{X509VerifyFlags, X509VerifyParamRef};
-use crate::x509::{X509Object, X509Ref};
+use crate::x509::{X509NameRef, X509Object, X509Ref, X509};
 use crate::{cvt, cvt_p};
 use foreign_types::{ForeignType, ForeignTypeRef};
+use libc::c_void;
 use openssl_macros::corresponds;
 use std::mem::ManuallyDrop;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 
 foreign_type_and_impl_send_sync! {
     type CType = ffi::X509_STORE;
@@ -113,6 +116,60 @@ impl X509StoreBuilderRef {
     #[corresponds(X509_STORE_set1_param)]
     pub fn set_param(&mut self, param: &X509VerifyParamRef) -> Result<(), ErrorStack> {
         unsafe { cvt(ffi::X509_STORE_set1_param(self.as_ptr(), param.as_ptr())) }
+    }
+
+    /// Makes the store ask `lookup` for the certificates whose subject is `name` when it holds
+    /// none with that subject, so that it need not hold them all in advance. The certificates
+    /// `lookup` returns are added to the store and found there from then on; it may be called
+    /// from several threads at once. A panic in `lookup` counts as no certificates.
+    #[corresponds(X509_STORE_set_subject_lookup)]
+    pub fn set_subject_lookup<F>(&mut self, lookup: F) -> Result<(), ErrorStack>
+    where
+        F: Fn(&X509NameRef) -> Vec<X509> + Send + Sync + 'static,
+    {
+        unsafe extern "C" fn callback<F>(
+            name: *const ffi::X509_NAME,
+            arg: *mut c_void,
+        ) -> *mut ffi::stack_st_X509
+        where
+            F: Fn(&X509NameRef) -> Vec<X509> + Send + Sync + 'static,
+        {
+            let lookup = unsafe { &*(arg as *const F) };
+            let name = unsafe { X509NameRef::from_ptr(name as *mut _) };
+            let Ok(certs) = catch_unwind(AssertUnwindSafe(|| lookup(name))) else {
+                return std::ptr::null_mut();
+            };
+            if certs.is_empty() {
+                return std::ptr::null_mut();
+            }
+            let Ok(mut stack) = Stack::<X509>::new() else {
+                return std::ptr::null_mut();
+            };
+            for cert in certs {
+                if stack.push(cert).is_err() {
+                    return std::ptr::null_mut();
+                }
+            }
+            stack.into_ptr()
+        }
+
+        unsafe extern "C" fn free_arg<F>(arg: *mut c_void) {
+            drop(unsafe { Box::from_raw(arg as *mut F) });
+        }
+
+        let arg = Box::into_raw(Box::new(lookup));
+        let result = unsafe {
+            cvt(ffi::X509_STORE_set_subject_lookup(
+                self.as_ptr(),
+                Some(callback::<F>),
+                arg as *mut c_void,
+                Some(free_arg::<F>),
+            ))
+        };
+        if result.is_err() {
+            drop(unsafe { Box::from_raw(arg) });
+        }
+        result
     }
 
     /// For testing only

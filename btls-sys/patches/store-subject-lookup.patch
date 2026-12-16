@@ -1,0 +1,119 @@
+diff --git a/crypto/x509/x509_lu.cc b/crypto/x509/x509_lu.cc
+index 06ff9c2..9db566a 100644
+--- a/crypto/x509/x509_lu.cc
++++ b/crypto/x509/x509_lu.cc
+@@ -244,6 +244,60 @@ int x509_store_add(X509Store *ctx, const void *x, int is_crl) {
+   return ret;
+ }
+ 
++// A lookup method that asks a callback for the certificates of a subject, for stores that
++// cannot hold all of their certificates ready.
++struct SubjectLookup {
++  STACK_OF(X509) *(*callback)(const X509_NAME *name, void *arg);
++  void *arg;
++  void (*free_arg)(void *arg);
++};
++
++void subject_lookup_free(X509_LOOKUP *lookup) {
++  auto *data = static_cast<SubjectLookup *>(lookup->method_data);
++  if (data != nullptr) {
++    if (data->free_arg != nullptr) {
++      data->free_arg(data->arg);
++    }
++    Delete(data);
++    lookup->method_data = nullptr;
++  }
++}
++
++int subject_lookup_get_by_subject(X509_LOOKUP *lookup, int type,
++                                  const X509_NAME *name, X509_OBJECT *ret) {
++  auto *data = static_cast<SubjectLookup *>(lookup->method_data);
++  if (type != X509_LU_X509 || data == nullptr) {
++    return 0;
++  }
++  STACK_OF(X509) *certs = data->callback(name, data->arg);
++  if (certs == nullptr) {
++    return 0;
++  }
++  X509Store *store = FromOpaque(lookup->store_ctx);
++  for (size_t i = 0; i < sk_X509_num(certs); i++) {
++    x509_store_add(store, sk_X509_value(certs, i), /*is_crl=*/0);
++  }
++  sk_X509_pop_free(certs, X509_free);
++
++  store->objs_lock.LockWrite();
++  X509_OBJECT *found =
++      X509_OBJECT_retrieve_by_subject(store->objs.get(), type, name);
++  store->objs_lock.UnlockWrite();
++  if (found == nullptr) {
++    return 0;
++  }
++  ret->type = found->type;
++  ret->data = found->data;
++  return 1;
++}
++
++const X509_LOOKUP_METHOD x509_subject_lookup = {
++    nullptr,                      // new
++    subject_lookup_free,          // free
++    nullptr,                      // ctrl
++    subject_lookup_get_by_subject,  // get_by_subject
++};
++
+ }  // namespace
+ 
+ void X509_LOOKUP_free(X509_LOOKUP *ctx) {
+@@ -319,6 +373,26 @@ X509_LOOKUP *X509_STORE_add_lookup(X509_STORE *store,
+   return lu_raw;
+ }
+ 
++int X509_STORE_set_subject_lookup(X509_STORE *store,
++                                  STACK_OF(X509) *(*callback)(
++                                      const X509_NAME *name, void *arg),
++                                  void *arg, void (*free_arg)(void *arg)) {
++  X509_LOOKUP *lookup = X509_STORE_add_lookup(store, &x509_subject_lookup);
++  if (lookup == nullptr) {
++    return 0;
++  }
++  auto *data = New<SubjectLookup>();
++  if (data == nullptr) {
++    return 0;
++  }
++  data->callback = callback;
++  data->arg = arg;
++  data->free_arg = free_arg;
++  subject_lookup_free(lookup);
++  lookup->method_data = data;
++  return 1;
++}
++
+ int X509_STORE_CTX_get_by_subject(X509_STORE_CTX *vs, int type,
+                                   const X509_NAME *name, X509_OBJECT *ret) {
+   X509Store *ctx = FromOpaque(vs->ctx);
+diff --git a/include/openssl/x509.h b/include/openssl/x509.h
+index 27ab44e..e5b8f8d 100644
+--- a/include/openssl/x509.h
++++ b/include/openssl/x509.h
+@@ -3585,6 +3585,22 @@ OPENSSL_EXPORT int X509_STORE_load_locations(X509_STORE *store,
+ OPENSSL_EXPORT X509_LOOKUP *X509_STORE_add_lookup(
+     X509_STORE *store, const X509_LOOKUP_METHOD *method);
+ 
++// X509_STORE_set_subject_lookup makes `store` ask `callback` for the
++// certificates whose subject is `name`, whenever the certificates already in
++// `store` have none, so that `store` need not hold them all in advance. The
++// callback returns a new stack of the certificates (the caller of the callback
++// frees the stack, not the certificates' other references) or NULL for none;
++// those it returns are added to `store`, so a later lookup of the same subject
++// finds them there. The callback may be called from several threads at once.
++//
++// `free_arg`, if not NULL, is called with `arg` when `store` is freed or the
++// callback is replaced. It returns one on success. On failure it returns zero
++// and `arg` stays with the caller.
++OPENSSL_EXPORT int X509_STORE_set_subject_lookup(
++    X509_STORE *store,
++    STACK_OF(X509) *(*callback)(const X509_NAME *name, void *arg), void *arg,
++    void (*free_arg)(void *arg));
++
+ // X509_LOOKUP_hash_dir creates `X509_LOOKUP`s that may be used with
+ // `X509_LOOKUP_add_dir`.
+ OPENSSL_EXPORT const X509_LOOKUP_METHOD *X509_LOOKUP_hash_dir(void);

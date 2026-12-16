@@ -1174,6 +1174,22 @@ impl Stackable for X509Name {
 }
 
 impl X509NameRef {
+    /// A 32-bit hash of the name's canonical encoding (the hash of OpenSSL 1.0 and later), the
+    /// same for names that compare equal with [`Self::canonical_eq`].
+    #[corresponds(X509_NAME_hash)]
+    #[must_use]
+    pub fn canonical_hash(&self) -> u32 {
+        unsafe { ffi::X509_NAME_hash(self.as_ptr()) }
+    }
+
+    /// Whether the two names are equal as certificate verification compares them (case and
+    /// spacing of strings do not matter).
+    #[corresponds(X509_NAME_cmp)]
+    #[must_use]
+    pub fn canonical_eq(&self, other: &X509NameRef) -> bool {
+        unsafe { ffi::X509_NAME_cmp(self.as_ptr(), other.as_ptr()) == 0 }
+    }
+
     /// Returns the name entries by the nid.
     #[must_use]
     pub fn entries_by_nid(&self, nid: Nid) -> X509NameEntries<'_> {
