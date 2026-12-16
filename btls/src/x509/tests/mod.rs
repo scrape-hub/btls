@@ -476,6 +476,53 @@ fn test_verify_cert() {
 }
 
 #[test]
+fn test_store_subject_lookup() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+
+    let cert = X509::from_pem(include_bytes!("../../../test/cert.pem")).unwrap();
+    let ca = X509::from_pem(include_bytes!("../../../test/root-ca.pem")).unwrap();
+    let chain = Stack::new().unwrap();
+
+    let calls = Arc::new(AtomicUsize::new(0));
+    let mut store_bldr = X509StoreBuilder::new().unwrap();
+    store_bldr
+        .set_subject_lookup({
+            let (ca, calls) = (ca.clone(), calls.clone());
+            move |name| {
+                if ca.subject_name().canonical_eq(name) {
+                    calls.fetch_add(1, Ordering::SeqCst);
+                    vec![ca.clone()]
+                } else {
+                    Vec::new()
+                }
+            }
+        })
+        .unwrap();
+    let store = store_bldr.build();
+    assert_eq!(store.objects_len(), 0);
+
+    let mut context = X509StoreContext::new().unwrap();
+    assert!(context
+        .init(&store, &cert, &chain, |c| c.verify_cert())
+        .unwrap());
+    // The root is in the store now: the second verification does not ask for it again.
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    assert_eq!(store.objects_len(), 1);
+    assert!(context
+        .init(&store, &cert, &chain, |c| c.verify_cert())
+        .unwrap());
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+
+    // A lookup with no answer verifies nothing.
+    let mut none_bldr = X509StoreBuilder::new().unwrap();
+    none_bldr.set_subject_lookup(|_| Vec::new()).unwrap();
+    assert!(!context
+        .init(&none_bldr.build(), &cert, &chain, |c| c.verify_cert())
+        .unwrap());
+}
+
+#[test]
 fn test_verify_fails() {
     let cert = include_bytes!("../../../test/cert.pem");
     let cert = X509::from_pem(cert).unwrap();
